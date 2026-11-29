@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sollos bench: one tap</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=block">
+<link rel="stylesheet" href="common.css">
+<style>
+.land .copy { left: 150px; top: 0; bottom: 0; width: 760px; justify-content: center; }
+.vert .copy { left: 90px; right: 90px; top: 150px; }
+.land .copy h2 { font-size: 100px; }
+.vert .copy h2 { font-size: 108px; }
+.land .copy .sub { font-size: 34px; }
+.vert .copy .sub { font-size: 38px; }
+</style>
+</head>
+<body>
+<div class="glow"></div>
+<div class="dots"></div>
+
+<section class="scene" id="s1">
+  <div class="abs copy" id="s1copy">
+    <span class="eyebrow">Subcontractor bench</span>
+    <h2>A shift, <span class="grad">by text.</span></h2>
+    <div class="sub" id="s1sub">Pay, time and area, right in the message.</div>
+  </div>
+</section>
+<section class="scene" id="s2">
+  <div class="abs copy" id="s2copy">
+    <span class="eyebrow">One tap</span>
+    <h2>No app. No login. <span class="grad">One tap.</span></h2>
+    <div class="sub" id="s2sub">The address and notes appear once it's theirs.</div>
+  </div>
+</section>
+<section class="scene" id="s3">
+  <div class="abs copy" id="s3copy">
+    <span class="eyebrow">Pay</span>
+    <h2>Paid the flat rate. <span class="grad">Tracked for you.</span></h2>
+    <div class="sub" id="s3sub">Each finished shift adds up in the pay period.</div>
+  </div>
+  <div class="abs browser" id="b3">
+    <div class="bar"><i></i><i></i><i></i><div class="url">sollos3.com/app/payroll/periods/…</div></div>
+    <div class="body" style="padding:22px 24px 26px">
+      <img id="b3t" src="src/pay-title.png" alt="" style="position:static">
+      <div id="b3cw" style="position:relative;margin-top:18px">
+        <img id="b3c" src="src/pay-bench.png" alt="" style="position:static">
+        <div class="hl" id="hl90"></div>
+      </div>
+    </div>
+  </div>
+</section>
+<section class="scene" id="s4">
+  <div class="abs" style="inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 80px;">
+    <img class="logo" id="s4logo" src="src/logo.png" alt="" style="width:190px;height:190px">
+    <h2 id="s4h" style="margin-top:34px">Your bench,<br><span class="grad">one text away.</span></h2>
+    <div id="s4cta" style="margin-top:46px"><span class="btn" id="s4btn">Start 14-day free trial <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></div>
+    <div class="sub" id="s4url" style="margin-top:32px"><b style="color:var(--ink);font-weight:600">sollos3.com</b><span style="color:var(--faint)"> · </span>The back office for cleaning companies</div>
+  </div>
+</section>
+
+<!-- Maya's phone, across scenes 1 and 2 -->
+<div class="phone" id="ph" style="z-index:5"><div class="screen">
+  <div class="island"></div>
+  <div class="layer lock"><div class="date">Wednesday, November 25</div><div class="time">7:04</div>
+    <div class="stack"><div class="note" id="n1"><div class="hd"><span class="app sms">SMS_ICON</span>Messages<span class="when">now</span></div><b>Northbank Cleaning</b><p id="smsbody"></p></div></div></div>
+  <div class="layer" id="lo"><img src="src/claim-open.png" alt=""></div>
+  <div class="layer" id="lg"><img id="lgimg" src="src/claim-got.png" alt=""></div>
+  <div class="touch" id="tt"></div>
+</div></div>
+
+<script src="common.js"></script>
+<script>
+document.body.innerHTML = document.body.innerHTML.replaceAll('SMS_ICON', SMS_ICON);
+$('smsbody').textContent = "Sollos 3: Coverage needed. standard Wed, Nov 25, 8:30 AM, 3 hrs, $90. 9420 58 St NW, Edmonton, AB T6B 1G4. First to claim gets it: https://sollos3.com/claim/yT5o1oGdwx3gg9uL Reply STOP to opt out.";
+
+const L = V ? { ph: [540, 1160, 1.12], b3: { x: 60, y: 640, w: 960 }, h: 96, btn: 34 }
+            : { ph: [1400, 545, .98], b3: { x: 960, y: 330, w: 860 }, h: 104, btn: 30 };
+(() => {
+  const b = $('b3'); b.style.left = L.b3.x + 'px'; b.style.top = L.b3.y + 'px'; b.style.width = L.b3.w + 'px';
+  const k = (L.b3.w - 48) / 785;
+  $('b3t').style.width = (800 * k) + 'px'; $('b3c').style.width = (785 * k) + 'px';
+  const hl = $('hl90'), [x, y, w, h] = [684, 24, 80, 30];
+  hl.style.left = (x * k) + 'px'; hl.style.top = (y * k) + 'px'; hl.style.width = (w * k) + 'px'; hl.style.height = (h * k) + 'px';
+  $('s4h').style.fontSize = L.h + 'px';
+  $('s4btn').style.fontSize = L.btn + 'px'; $('s4btn').style.padding = V ? '24px 44px' : '20px 38px';
+  $('s4url').style.fontSize = V ? '32px' : '28px';
+})();
+
+window.render = function (t) {
+  show('s1', t, 0, 3); show('s2', t, 3, 7); show('s3', t, 7, 9.5); show('s4', t, 9.5, 12.5);
+
+  // Maya's phone (0 – 7.0)
+  const ph = $('ph');
+  if (t < 7) {
+    ph.style.display = 'block';
+    const enter = eo(lin(t, 0, .6)), out = ei(lin(t, 6.72, 7));
+    const [cx, cy, k] = L.ph;
+    placePhone(ph, cx, cy + (1 - enter) * 120 + out * 60, k * (1 + .025 * lin(t, 0, 7)), `rotate(${buzz(t, .6)}deg)`);
+    ph.style.opacity = enter * (1 - out);
+    dropIn($('n1'), t, .6);
+    const open = eio(lin(t, 3.35, 3.7));
+    $('lo').style.transform = `translateY(${(1 - open) * 844}px)`;
+    const got = eo(lin(t, 4.62, 4.85));
+    $('lg').style.opacity = got;
+    if (t < 3.6) touch($('tt'), t, 195, 360, 3.0, 3.3, 3.45);
+    else touch($('tt'), t, 195, 591, 4.2, 4.5, 4.75);
+  } else ph.style.display = 'none';
+
+  if (t < 3) { riseIO($('s1copy'), t, .1, .55, 2.72); riseIO($('s1sub'), t, .4, .55, 2.72, .28, 14); }
+  if (t >= 3 && t < 7) { riseIO($('s2copy'), t, 3.05, .55, 6.7); riseIO($('s2sub'), t, 3.35, .55, 6.7, .3, 14); }
+  if (t >= 7 && t < 9.5) {
+    riseIO($('s3copy'), t, 7.05, .55, 9.2); riseIO($('s3sub'), t, 7.3, .55, 9.2, .3, 14);
+    riseIO($('b3'), t, 7.15, .65, 9.22, .28, 50);
+    const c = eo(lin(t, 7.55, 8.0));
+    $('b3cw').style.opacity = c; $('b3cw').style.transform = `translateY(${(1 - c) * 16}px)`;
+    $('hl90').style.opacity = lin(t, 7.85, 8.05) * (1 - lin(t, 9.0, 9.2));
+  }
+  if (t >= 9.5) {
+    riseIO($('s4logo'), t, 9.55, .6, 99);
+    riseIO($('s4h'), t, 9.65, .7, 99, .3, 34);
+    riseIO($('s4cta'), t, 9.95, .6, 99);
+    riseIO($('s4url'), t, 10.1, .6, 99, .3, 16);
+  }
+};
+window.ready = whenReady(window.render);
+</script>
+</body>
+</html>

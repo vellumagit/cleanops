@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sollos payroll: four steps</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=block">
+<link rel="stylesheet" href="common.css">
+<style>
+.land .copy { left: 130px; top: 0; bottom: 0; width: 640px; justify-content: center; }
+.vert .copy { left: 80px; right: 80px; top: 140px; }
+.land .copy h2 { font-size: 92px; }
+.vert .copy h2 { font-size: 104px; }
+.land .copy .sub { font-size: 32px; }
+.vert .copy .sub { font-size: 38px; }
+.cam { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.cam img { position: absolute; left: 0; top: 0; display: block; }
+/* Hook: the four real buttons */
+.steps { display: flex; gap: 22px; justify-content: center; flex-wrap: wrap; }
+.step { display: flex; align-items: center; gap: 14px; }
+.step .n { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 22px;
+  color: var(--indigo); background: rgba(79,70,229,.1); font-variant-numeric: tabular-nums; }
+.chip { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; font-size: 28px; padding: 14px 24px; border-radius: 12px; }
+.chip.dark { background: var(--ink); color: #fff; }
+.chip.amber { background: #fffbeb; color: #78350f; box-shadow: inset 0 0 0 2px #fbbf24; }
+.chip svg { width: 26px; height: 26px; }
+.vert .steps { flex-direction: column; align-items: flex-start; gap: 26px; }
+.vert .chip { font-size: 36px; padding: 18px 30px; }
+.vert .step .n { width: 58px; height: 58px; font-size: 28px; }
+.app.mail { background: #3b82f6; }
+</style>
+</head>
+<body>
+<div class="glow"></div>
+<div class="dots"></div>
+
+<!-- 1 · Hook -->
+<section class="scene" id="s1">
+  <div class="abs" id="s1wrap" style="inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 80px">
+    <span class="eyebrow" id="s1eb">Payday</span>
+    <h2 id="s1h" style="margin:22px 0 64px">Payroll in <span class="grad">four steps.</span></h2>
+    <div class="steps" id="steps">
+      <div class="step" id="st1"><span class="n">1</span><span class="chip amber">Looks good</span></div>
+      <div class="step" id="st2"><span class="n">2</span><span class="chip dark">Start this run <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></div>
+      <div class="step" id="st3"><span class="n">3</span><span class="chip dark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.6 2.5L16 9.5"/></svg>Finalize</span></div>
+      <div class="step" id="st4"><span class="n">4</span><span class="chip dark">Mark as paid</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- 2 · Approve the hours -->
+<section class="scene" id="s2">
+  <div class="abs copy" id="s2copy">
+    <span class="eyebrow"><em>01</em>Approve</span>
+    <h2>Approve the <span class="grad">hours.</span></h2>
+    <div class="sub" id="s2sub">Missed clock-outs get flagged, never guessed into pay.</div>
+  </div>
+  <div class="abs browser" id="b2"><div class="bar"><i></i><i></i><i></i><div class="url">sollos3.com/app/timesheets</div></div>
+    <div class="body" id="b2body"><div class="cam" id="b2cam">
+      <img src="src/ts-2.png" id="ts2" alt=""><img src="src/ts-3.png" id="ts3" alt="">
+      <div class="hl" id="hl-ban"></div><div class="hl" id="hl-row"></div>
+    </div></div></div>
+</section>
+
+<!-- 3 · Prepare the period -->
+<section class="scene" id="s3">
+  <div class="abs copy" id="s3copy">
+    <span class="eyebrow"><em>02</em>Prepare</span>
+    <h2>Prepare the <span class="grad">period.</span></h2>
+    <div class="sub" id="s3sub">Every shift at the rate it was worked. Or Sollos prepares it the morning after.</div>
+  </div>
+  <div class="abs browser" id="b3"><div class="bar"><i></i><i></i><i></i><div class="url" id="b3url">sollos3.com/app/payroll</div></div>
+    <div class="body" id="b3body"><div class="cam" id="b3cam">
+      <img src="src/pr-1.png" id="pr1" alt=""><img src="src/pr-2.png" id="pr2" alt="">
+      <div class="hl" id="hl-card"></div>
+    </div></div></div>
+</section>
+
+<!-- 4 · Finalize, mark as paid -->
+<section class="scene" id="s4">
+  <div class="abs copy" id="s4copy">
+    <span class="eyebrow"><em>03 · 04</em>Pay</span>
+    <h2>Finalize. <span class="grad">Mark as paid.</span></h2>
+    <div class="sub" id="s4sub">Every cleaner on one page. Each one gets a receipt.</div>
+  </div>
+  <div class="abs browser" id="b4"><div class="bar"><i></i><i></i><i></i><div class="url">sollos3.com/app/payroll/…</div></div>
+    <div class="body" id="b4body"><div class="cam" id="b4cam">
+      <img src="src/pr-3.png" id="pr3" alt=""><img src="src/pr-4.png" id="pr4" alt=""><img src="src/pr-5.png" id="pr5" alt="">
+      <div class="hl" id="hl-paid"></div>
+    </div></div></div>
+  <div class="phone" id="p4" style="z-index:6"><div class="screen">
+    <div class="island"></div>
+    <div class="layer lock"><div class="date">Monday, November 16</div><div class="time">6:43</div>
+      <div class="stack"><div class="note" id="n4">
+        <div class="hd"><span class="app mail"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5"/></svg></span>Mail<span class="when">now</span></div>
+        <b>Sollos</b><p style="font-weight:600;color:#111">You were paid $605.34</p><p>$605.34 on Nov 16, 2026</p>
+      </div></div></div>
+  </div></div>
+</section>
+
+<!-- 5 · Outro -->
+<section class="scene" id="s5">
+  <div class="abs" style="inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 80px;">
+    <img class="logo" id="s5logo" src="src/logo.png" alt="" style="width:190px;height:190px">
+    <h2 id="s5h" style="margin-top:34px">Payroll in minutes,<br><span class="grad">not at midnight.</span></h2>
+    <div id="s5cta" style="margin-top:46px"><span class="btn" id="s5btn">Start 14-day free trial <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></div>
+    <div class="sub" id="s5url" style="margin-top:32px"><b style="color:var(--ink);font-weight:600">sollos3.com</b><span style="color:var(--faint)"> · </span>The back office for cleaning companies</div>
+  </div>
+</section>
+
+<svg class="cursor" id="cursor" viewBox="0 0 24 24"><path d="M4 2l15 9.5-6.6 1.4 3.9 7.3-2.6 1.4-3.9-7.3L4 19z" fill="#18181b" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/></svg>
+<div class="ring" id="ring"></div>
+
+<script src="common.js"></script>
+<script>
+// Crops (CSS px of the 1440-wide app screenshots) and the targets inside them.
+const CROP = {
+  ts: { w: 1125, h: 1260, banner: [18, 141, 1066, 124], row: [18, 740, 1087, 54], looks: [1024, 748, 46, 32] },
+  pr: { w: 940, h: 900, card: [2, 86, 895, 252], start: [44, 280, 136, 36], review: [620, 165, 145, 28] },
+  run: { w: 1125, h: 640, finalize: [18, 611, 87, 28], paid: [18, 612, 119, 28], badge: [1060, 14, 46, 22] },
+};
+const L = V ? {
+  b: { x: 40, y: 600, w: 1000, h: 1120 }, p4: [540, 1620, .95], s1h: 108, s5h: 96, btn: 34,
+} : {
+  b: { x: 820, y: 112, w: 1000, h: 856 }, p4: [1650, 880, .82], s1h: 108, s5h: 104, btn: 30,
+};
+const bodyH = L.b.h - 46;
+const base = { ts: L.b.w / CROP.ts.w, pr: L.b.w / CROP.pr.w, run: L.b.w / CROP.run.w };
+
+/** Camera keyframes [t, cx, cy, zoom-relative-to-fit] in crop CSS px. */
+function makeCam(crop, fit, keys) {
+  return t => {
+    let k = 0; while (k < keys.length - 1 && t > keys[k + 1][0]) k++;
+    const a = keys[k], b = keys[Math.min(k + 1, keys.length - 1)];
+    const p = b === a ? 0 : eio(lin(t, a[0], b[0]));
+    const z = fit * mix(a[3], b[3], p);
+    const hw = L.b.w / z / 2, hh = bodyH / z / 2;
+    const cx = crop.w <= 2 * hw ? crop.w / 2 : clamp(mix(a[1], b[1], p), hw, crop.w - hw);
+    const cy = crop.h <= 2 * hh ? hh : clamp(mix(a[2], b[2], p), hh, crop.h - hh);
+    return { z, tx: L.b.w / 2 - cx * z, ty: bodyH / 2 - cy * z };
+  };
+}
+// Timesheets: overview → the flagged row's left (REVIEW tag) → its right (Looks good) → back out.
+const camTs = makeCam(CROP.ts, base.ts, V
+  ? [[3.5, 560, 420, 1.0], [4.4, 560, 420, 1.0], [4.9, 380, 765, 1.6], [5.35, 380, 765, 1.6], [5.8, 790, 765, 1.6], [6.3, 790, 765, 1.6], [6.9, 560, 360, 1.0]]
+  : [[3.5, 560, 420, 1.0], [4.4, 560, 420, 1.0], [4.9, 400, 765, 1.5], [5.35, 400, 765, 1.5], [5.8, 780, 765, 1.5], [6.3, 780, 765, 1.5], [6.9, 560, 360, 1.0]]);
+const camPr = makeCam(CROP.pr, base.pr, V
+  ? [[7.5, 470, 330, 1.0], [11.5, 470, 300, 1.0]]
+  : [[7.5, 470, 290, 1.04], [11.5, 470, 310, 1.04]]);
+const camRun = makeCam(CROP.run, base.run, V
+  ? [[11.5, 520, 330, 1.12], [14.0, 520, 330, 1.12], [14.5, 760, 220, 1.4], [17, 760, 220, 1.4]]
+  : [[11.5, 500, 330, 1.12], [14.0, 500, 330, 1.12], [14.5, 655, 220, 1.25], [17, 655, 220, 1.25]]);
+
+(() => {
+  for (const id of ['b2', 'b3', 'b4']) {
+    const b = $(id); b.style.left = L.b.x + 'px'; b.style.top = L.b.y + 'px'; b.style.width = L.b.w + 'px';
+    $(id + 'body').style.height = bodyH + 'px';
+  }
+  const size = (ids, crop) => ids.forEach(i => { $(i).style.width = crop.w + 'px'; });
+  size(['ts2', 'ts3'], CROP.ts); size(['pr1', 'pr2'], CROP.pr); size(['pr3', 'pr4', 'pr5'], CROP.run);
+  const box = (id, [x, y, w, h], pad = 6) => { const el = $(id); Object.assign(el.style, { left: (x - pad) + 'px', top: (y - pad) + 'px', width: (w + 2 * pad) + 'px', height: (h + 2 * pad) + 'px' }); };
+  box('hl-ban', CROP.ts.banner, 4); box('hl-row', CROP.ts.row, 3); box('hl-card', CROP.pr.card, 2); box('hl-paid', CROP.run.badge, 4);
+  $('s1h').style.fontSize = L.s1h + 'px';
+  $('s5h').style.fontSize = L.s5h + 'px';
+  $('s5btn').style.fontSize = L.btn + 'px'; $('s5btn').style.padding = V ? '24px 44px' : '20px 38px';
+  $('s5url').style.fontSize = V ? '32px' : '28px';
+})();
+function applyCam(id, c) { $(id).style.transform = `translate(${c.tx}px, ${c.ty}px) scale(${c.z})`; }
+/** Page coordinates of a target box (crop CSS px) under a camera. */
+function at(c, [x, y, w, h], fx = .5, fy = .55) { return [L.b.x + c.tx + (x + w * fx) * c.z, L.b.y + 46 + c.ty + (y + h * fy) * c.z]; }
+const offRight = () => [L.b.x + L.b.w + 70, L.b.y + L.b.h + 40];
+
+window.render = function (t) {
+  show('s1', t, 0, 3.5); show('s2', t, 3.5, 7.5); show('s3', t, 7.5, 11.5); show('s4', t, 11.5, 17); show('s5', t, 17, 21.5);
+  $('cursor').style.display = 'none'; $('ring').style.display = 'none';
+
+  // ---- 1 · Hook (0 – 3.5)
+  if (t < 3.5) {
+    riseIO($('s1eb'), t, .05, .5, 3.2);
+    riseIO($('s1h'), t, .1, .55, 3.22, .28, 30);
+    [['st1', .5], ['st2', 1.0], ['st3', 1.5], ['st4', 2.0]].forEach(([id, a]) => {
+      const p = eo(lin(t, a, a + .35)), o = ei(lin(t, 3.2, 3.45));
+      $(id).style.opacity = p * (1 - o);
+      $(id).style.transform = `translateY(${(1 - p) * 18}px) scale(${.92 + .08 * p + .04 * Math.sin(p * Math.PI)})`;
+    });
+  }
+
+  // ---- 2 · Approve (3.5 – 7.5)
+  if (t >= 3.5 && t < 7.5) {
+    riseIO($('s2copy'), t, 3.55, .55, 7.2); riseIO($('s2sub'), t, 3.85, .55, 7.2, .3, 14);
+    riseIO($('b2'), t, 3.6, .7, 7.22, .28, 50);
+    const c = camTs(t); applyCam('b2cam', c);
+    $('hl-ban').style.opacity = lin(t, 4.0, 4.2) * (1 - lin(t, 4.6, 4.8));
+    $('hl-row').style.opacity = lin(t, 5.1, 5.3) * (1 - lin(t, 5.95, 6.1));
+    $('ts3').style.opacity = eo(lin(t, 6.1, 6.35));
+    cursorTo(t, 5.2, 6.6, offRight(), at(camTs(6.0), CROP.ts.looks), 6.0);
+  }
+
+  // ---- 3 · Prepare (7.5 – 11.5)
+  if (t >= 7.5 && t < 11.5) {
+    riseIO($('s3copy'), t, 7.55, .55, 11.2); riseIO($('s3sub'), t, 7.85, .55, 11.2, .3, 14);
+    riseIO($('b3'), t, 7.6, .7, 11.22, .28, 50);
+    const c = camPr(t); applyCam('b3cam', c);
+    $('hl-card').style.opacity = lin(t, 7.9, 8.1) * (1 - lin(t, 8.5, 8.7));
+    $('pr2').style.opacity = eo(lin(t, 8.75, 9.0));
+    $('b3url').textContent = t < 8.85 ? 'sollos3.com/app/payroll' : 'sollos3.com/app/payroll/periods/2026-11-01_2026-11-15';
+    if (t < 8.8) cursorTo(t, 8.0, 8.8, offRight(), at(camPr(8.6), CROP.pr.start), 8.6);
+    else {
+      const from = at(camPr(8.8), CROP.pr.start);
+      cursorTo(t, 9.2, 11.1, from, at(camPr(10.4), CROP.pr.review), 10.4);
+      if (t < 9.2) { $('cursor').style.display = 'block'; $('cursor').style.left = from[0] + 'px'; $('cursor').style.top = from[1] + 'px'; $('cursor').style.opacity = 1; }
+    }
+  }
+
+  // ---- 4 · Finalize + paid (11.5 – 17.0)
+  if (t >= 11.5 && t < 17) {
+    riseIO($('s4copy'), t, 11.55, .55, 16.7); riseIO($('s4sub'), t, 11.85, .55, 16.7, .3, 14);
+    riseIO($('b4'), t, 11.6, .7, 16.72, .28, 50);
+    const c = camRun(t); applyCam('b4cam', c);
+    $('pr4').style.opacity = eo(lin(t, 12.75, 12.95));
+    $('pr5').style.opacity = eo(lin(t, 13.95, 14.15));
+    $('hl-paid').style.opacity = lin(t, 14.5, 14.7) * (1 - lin(t, 15.6, 15.8));
+    if (t < 12.9) cursorTo(t, 11.9, 12.9, offRight(), at(camRun(12.6), CROP.run.finalize), 12.6);
+    else {
+      const from = at(camRun(12.9), CROP.run.finalize);
+      cursorTo(t, 13.05, 14.4, from, at(camRun(13.8), CROP.run.paid), 13.8);
+      if (t < 13.05) { $('cursor').style.display = 'block'; $('cursor').style.left = from[0] + 'px'; $('cursor').style.top = from[1] + 'px'; $('cursor').style.opacity = 1; }
+    }
+    const [cx, cy, k] = L.p4;
+    const p = eo(lin(t, 14.7, 15.3)), out = ei(lin(t, 16.7, 17));
+    placePhone($('p4'), cx, cy + (1 - p) * 300, k, `rotate(${buzz(t, 15.4, 1.4)}deg)`);
+    $('p4').style.opacity = p * (1 - out);
+    dropIn($('n4'), t, 15.4);
+  }
+
+  // ---- 5 · Outro (17 – 21)
+  if (t >= 17) {
+    riseIO($('s5logo'), t, 17.05, .6, 99);
+    riseIO($('s5h'), t, 17.15, .7, 99, .3, 34);
+    riseIO($('s5cta'), t, 17.5, .6, 99);
+    riseIO($('s5url'), t, 17.65, .6, 99, .3, 16);
+  }
+};
+window.ready = whenReady(window.render);
+</script>
+</body>
+</html>

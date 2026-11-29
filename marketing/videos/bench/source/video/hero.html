@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sollos bench: 7:02 AM</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=block">
+<link rel="stylesheet" href="common.css">
+<style>
+.land .copy { left: 150px; top: 0; bottom: 0; width: 760px; justify-content: center; }
+.vert .copy { left: 90px; right: 90px; top: 150px; }
+.land .copy h2 { font-size: 96px; }
+.vert .copy h2 { font-size: 104px; }
+.land .copy .sub { font-size: 34px; }
+.vert .copy .sub { font-size: 38px; }
+.land #s1h { font-size: 112px; }
+.vert #s1h { font-size: 120px; }
+</style>
+</head>
+<body>
+<div class="glow"></div>
+<div class="dots" id="dots"></div>
+
+<!-- 1 · Hook: the 7 AM call-out -->
+<section class="scene" id="s1">
+  <div class="abs copy" id="s1copy">
+    <span class="eyebrow" id="s1eb">Wednesday morning</span>
+    <h2 id="s1h"><span class="grad tab" id="s1t">7:02 AM.</span><br><span id="s1l">Your 8:30 just called out.</span></h2>
+  </div>
+  <div class="phone" id="p1"><div class="screen">
+    <div class="island"></div>
+    <div class="layer lock"><div class="date">Wednesday, November 25</div><div class="time">7:02</div>
+      <div class="stack"><div class="note" id="n1">
+        <div class="hd"><span class="app sms">SMS_ICON</span>Messages<span class="when">now</span></div>
+        <b>Emily Tran</b><p>So sorry, I woke up sick. I can't make the 8:30 at the Varmas' today.</p>
+      </div></div>
+    </div>
+  </div></div>
+</section>
+
+<!-- 2 · Send: the real Offer shift page -->
+<section class="scene" id="s2">
+  <div class="abs copy" id="s2copy">
+    <span class="eyebrow"><em>01</em>Offer the shift</span>
+    <h2>Text your whole bench. <span class="grad">Once.</span></h2>
+    <div class="sub" id="s2sub">Pick who's out, set the pay, send.</div>
+  </div>
+  <div class="abs browser" id="b2">
+    <div class="bar"><i></i><i></i><i></i><div class="url">sollos3.com/app/bookings/…/offer</div></div>
+    <div class="body" id="b2body">
+      <div id="b2cam" style="position:absolute;left:0;top:0;width:780px;height:1125px;transform-origin:0 0">
+        <img id="b2img" src="src/offer.png" alt="" style="width:780px">
+        <div class="hl" id="hl-rep"></div><div class="hl" id="hl-pay"></div><div class="hl" id="hl-pool"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 3 · Claim: the texts land, the first tap wins -->
+<section class="scene" id="s3">
+  <div class="abs copy" id="s3copy">
+    <span class="eyebrow"><em>02</em>Claim</span>
+    <h2>First to tap <span class="grad">gets it.</span></h2>
+    <div class="sub" id="s3sub">No app. No login. Everyone else sees it's taken.</div>
+  </div>
+  <div class="phone" id="p3a" style="z-index:1"><div class="screen">
+    <div class="island"></div>
+    <div class="layer lock"><div class="date">Wednesday, November 25</div><div class="time">7:04</div>
+      <div class="stack"><div class="note" id="n3a"><div class="hd"><span class="app sms">SMS_ICON</span>Messages<span class="when">now</span></div><b>Northbank Cleaning</b><p class="smsbody"></p></div></div></div>
+    <div class="layer" id="f3a"><img src="src/claim-filled-tomas.png" alt=""></div>
+  </div></div>
+  <div class="phone" id="p3c" style="z-index:1"><div class="screen">
+    <div class="island"></div>
+    <div class="layer lock"><div class="date">Wednesday, November 25</div><div class="time">7:04</div>
+      <div class="stack"><div class="note" id="n3c"><div class="hd"><span class="app sms">SMS_ICON</span>Messages<span class="when">now</span></div><b>Northbank Cleaning</b><p class="smsbody"></p></div></div></div>
+    <div class="layer" id="f3c"><img src="src/claim-filled-tomas.png" alt=""></div>
+  </div></div>
+  <div class="phone" id="p3b" style="z-index:2"><div class="screen">
+    <div class="island"></div>
+    <div class="layer lock"><div class="date">Wednesday, November 25</div><div class="time">7:04</div>
+      <div class="stack"><div class="note" id="n3b"><div class="hd"><span class="app sms">SMS_ICON</span>Messages<span class="when">now</span></div><b>Northbank Cleaning</b><p class="smsbody"></p></div></div></div>
+    <div class="layer" id="o3b"><img src="src/claim-open.png" alt=""></div>
+    <div class="layer" id="g3b"><img src="src/claim-got.png" alt=""></div>
+    <div class="touch" id="t3"></div>
+  </div></div>
+</section>
+
+<!-- 4 · Covered: everyone's told -->
+<section class="scene" id="s4">
+  <div class="abs copy" id="s4copy">
+    <span class="eyebrow"><em>03</em>Covered</span>
+    <h2>Covered by <span class="grad tab" id="s4clock">7:09.</span></h2>
+    <div class="sub" id="s4sub">You get the ping. Emily's told she's off. Maya gets the address.</div>
+  </div>
+  <div class="abs browser" id="b4">
+    <div class="bar"><i></i><i></i><i></i><div class="url">sollos3.com/app/notifications</div></div>
+    <div class="body" id="b4body" style="padding:24px"><img id="b4img" src="src/notif.png" alt="" style="position:static"></div>
+  </div>
+  <div class="phone" id="p4"><div class="screen">
+    <div class="island"></div>
+    <div class="layer lock"><div class="date">Wednesday, November 25</div><div class="time">7:09</div>
+      <div class="stack"><div class="note" id="n4">
+        <div class="hd"><span class="app sollos"><img src="src/mark.png" style="width:16px;height:14px;mix-blend-mode:multiply" alt=""></span>Sollos 3<span class="when">now</span></div>
+        <b>You're off this shift</b><p>You don't need to go.</p>
+      </div></div></div>
+  </div></div>
+</section>
+
+<!-- 5 · Outro -->
+<section class="scene" id="s5">
+  <div class="abs" style="inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 80px;">
+    <img class="logo" id="s5logo" src="src/logo.png" alt="" style="width:190px;height:190px">
+    <h2 id="s5h" style="margin-top:34px">Someone called out?<br><span class="grad">Covered before coffee.</span></h2>
+    <div id="s5cta" style="margin-top:46px"><span class="btn" id="s5btn">Start 14-day free trial <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></div>
+    <div class="sub" id="s5url" style="margin-top:32px"><b style="color:var(--ink);font-weight:600">sollos3.com</b><span style="color:var(--faint)"> · </span>The back office for cleaning companies</div>
+  </div>
+</section>
+
+<svg class="cursor" id="cursor" viewBox="0 0 24 24"><path d="M4 2l15 9.5-6.6 1.4 3.9 7.3-2.6 1.4-3.9-7.3L4 19z" fill="#18181b" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/></svg>
+<div class="ring" id="ring"></div>
+
+<script src="common.js"></script>
+<script>
+document.body.innerHTML = document.body.innerHTML.replaceAll('SMS_ICON', SMS_ICON);
+const SMS = "Sollos 3: Coverage needed. standard Wed, Nov 25, 8:30 AM, 3 hrs, $90. 9420 58 St NW, Edmonton, AB T6B 1G4. First to claim gets it: https://sollos3.com/claim/yT5o1oGdwx3gg9uL Reply STOP to opt out.";
+document.querySelectorAll('.smsbody').forEach(p => p.textContent = SMS);
+
+// ---- Layout (landscape / vertical) ----
+const L = V ? {
+  p1: [540, 1160, 1.12], b2: { x: 60, y: 600, w: 960, h: 1090 },
+  p3: { a: [190, 1210, .8], b: [540, 1170, 1.06], c: [890, 1210, .8] },
+  b4: { x: 60, y: 560, w: 960 }, p4: [540, 1450, 1.0],
+  s5h: 96, btn: 34,
+} : {
+  p1: [1400, 545, .98], b2: { x: 980, y: 118, w: 800, h: 846 },
+  p3: { a: [1060, 585, .66], b: [1400, 548, .87], c: [1740, 585, .66] },
+  b4: { x: 960, y: 210, w: 860 }, p4: [1390, 1030, .8],
+  s5h: 104, btn: 30,
+};
+// Offer page crop: 780 CSS px wide; boxes in crop CSS px.
+const OFFER = { w: 780, h: 1125, rep: [43, 131, 694, 36], pay: [43, 245, 218, 32], pool: [43, 648, 694, 230], send: [582, 1049, 155, 32] };
+const s2bodyH = L.b2.h - 46;
+// Camera over the offer page: [time, centre x, centre y, zoom] in crop CSS px.
+const CAM = V
+  ? [[4.0, 390, 470, 1.23], [4.6, 340, 330, 1.45], [5.4, 340, 330, 1.45], [6.0, 340, 760, 1.45], [6.5, 340, 760, 1.45], [7.0, 440, 940, 1.45]]
+  : [[4.0, 390, 400, 1.1], [4.6, 300, 290, 1.4], [5.4, 300, 290, 1.4], [6.0, 300, 770, 1.4], [6.5, 300, 770, 1.4], [7.0, 470, 960, 1.4]];
+function camAt(t) {
+  let k = 0; while (k < CAM.length - 1 && t > CAM[k + 1][0]) k++;
+  const a = CAM[k], b = CAM[Math.min(k + 1, CAM.length - 1)];
+  const p = b === a ? 0 : eio(lin(t, a[0], b[0]));
+  const z = mix(a[3], b[3], p);
+  let cx = mix(a[1], b[1], p), cy = mix(a[2], b[2], p);
+  const hw = L.b2.w / z / 2, hh = s2bodyH / z / 2;
+  cx = clamp(cx, hw, OFFER.w - hw); cy = clamp(cy, hh, OFFER.h - hh);
+  return { z, tx: L.b2.w / 2 - cx * z, ty: s2bodyH / 2 - cy * z };
+}
+(() => {
+  const b = $('b2'); b.style.left = L.b2.x + 'px'; b.style.top = L.b2.y + 'px'; b.style.width = L.b2.w + 'px';
+  $('b2body').style.height = s2bodyH + 'px';
+  for (const [id, key] of [['hl-rep', 'rep'], ['hl-pay', 'pay'], ['hl-pool', 'pool']]) {
+    const [x, y, w, h] = OFFER[key], el = $(id), pad = 5;
+    el.style.left = (x - pad) + 'px'; el.style.top = (y - pad) + 'px';
+    el.style.width = (w + 2 * pad) + 'px'; el.style.height = (h + 2 * pad) + 'px';
+  }
+  const b4 = $('b4'); b4.style.left = L.b4.x + 'px'; b4.style.top = L.b4.y + 'px'; b4.style.width = L.b4.w + 'px';
+  $('b4img').style.width = (L.b4.w - 48) + 'px';
+  $('s5h').style.fontSize = L.s5h + 'px';
+  $('s5btn').style.fontSize = L.btn + 'px'; $('s5btn').style.padding = V ? '24px 44px' : '20px 38px';
+  $('s5url').style.fontSize = V ? '32px' : '28px';
+})();
+
+window.render = function (t) {
+  show('s1', t, 0, 4); show('s2', t, 4, 8.5); show('s3', t, 8.5, 13); show('s4', t, 13, 17); show('s5', t, 17, 21.5);
+  $('cursor').style.display = 'none'; $('ring').style.display = 'none';
+
+  // ---- 1 · Hook (0 – 4.0)
+  if (t < 4) {
+    riseIO($('s1eb'), t, .05, .5, 3.7);
+    riseIO($('s1t'), t, .1, .55, 3.72, .28, 30);
+    riseIO($('s1l'), t, 1.05, .55, 3.74, .26, 30);
+    const enter = eo(lin(t, 0, .6)), out = ei(lin(t, 3.7, 4));
+    const [cx, cy, k] = L.p1;
+    placePhone($('p1'), cx, cy + (1 - enter) * 120, k * (1 + .03 * lin(t, 0, 4)), `rotate(${buzz(t, .95)}deg)`);
+    $('p1').style.opacity = enter * (1 - out);
+    dropIn($('n1'), t, .9);
+  }
+
+  // ---- 2 · Send (4.0 – 8.5)
+  if (t >= 4 && t < 8.5) {
+    riseIO($('s2copy'), t, 4.05, .55, 8.2);
+    riseIO($('s2sub'), t, 4.35, .55, 8.2, .3, 14);
+    $('b2').dataset.base = '';
+    riseIO($('b2'), t, 4.1, .7, 8.22, .28, 60);
+    const cam = camAt(t);
+    $('b2cam').style.transform = `translate(${cam.tx}px, ${cam.ty}px) scale(${cam.z})`;
+    for (const [id, a, b] of [['hl-rep', 4.65, 5.25], ['hl-pay', 4.9, 5.4], ['hl-pool', 5.95, 6.6]]) {
+      $(id).style.opacity = lin(t, a, a + .2) * (1 - lin(t, b, b + .25));
+    }
+    const [sx, sy, sw, sh] = OFFER.send, end = camAt(99);
+    const target = [L.b2.x + end.tx + (sx + sw * .5) * end.z, L.b2.y + 46 + end.ty + (sy + sh * .55) * end.z];
+    cursorTo(t, 6.8, 8.3, [L.b2.x + L.b2.w + 80, L.b2.y + L.b2.h + 40], target, 7.5);
+  }
+
+  // ---- 3 · Claim (8.5 – 13.0)
+  if (t >= 8.5 && t < 13) {
+    riseIO($('s3copy'), t, 8.55, .55, 12.7);
+    riseIO($('s3sub'), t, 8.85, .55, 12.7, .3, 14);
+    const out = ei(lin(t, 12.7, 13));
+    for (const [id, key, a, nAt] of [['p3a', 'a', 8.62, 9.15], ['p3b', 'b', 8.55, 9.0], ['p3c', 'c', 8.7, 9.3]]) {
+      const [cx, cy, k] = L.p3[key];
+      const p = eo(lin(t, a, a + .6));
+      placePhone($(id), cx, cy + (1 - p) * 140, k, `rotate(${buzz(t, nAt, 1.6)}deg)`);
+      $(id).style.opacity = p * (1 - out);
+      dropIn($('n3' + key), t, nAt);
+    }
+    // Maya opens her link, then taps "I can do this shift".
+    const open = eio(lin(t, 9.95, 10.3));
+    $('o3b').style.transform = `translateY(${(1 - open) * 844}px)`;
+    const got = eo(lin(t, 10.72, 10.95));
+    $('g3b').style.opacity = got;
+    $('g3b').style.transform = `scale(${1 + .015 * Math.sin(got * Math.PI)})`;
+    if (t < 10.3) touch($('t3'), t, 195, 360, 9.6, 9.9, 10.05);
+    else touch($('t3'), t, 195, 591, 10.35, 10.62, 10.85);
+    // Everyone else: already claimed.
+    for (const [id, a] of [['f3a', 11.0], ['f3c', 11.2]]) {
+      const q = eio(lin(t, a, a + .35));
+      $(id).style.transform = `translateY(${(1 - q) * 844}px)`;
+    }
+  }
+
+  // ---- 4 · Covered (13.0 – 17.0)
+  if (t >= 13 && t < 17) {
+    riseIO($('s4copy'), t, 13.05, .55, 16.7);
+    riseIO($('s4sub'), t, 13.4, .55, 16.7, .3, 14);
+    const m = 2 + Math.round(7 * eio(lin(t, 13.15, 13.8)));
+    $('s4clock').textContent = `7:${String(m).padStart(2, '0')}.`;
+    riseIO($('b4'), t, 13.15, .7, 16.72, .28, 50);
+    const [cx, cy, k] = L.p4;
+    const p = eo(lin(t, 13.6, 14.3)), out = ei(lin(t, 16.7, 17));
+    placePhone($('p4'), cx, cy + (1 - p) * 220, k, `rotate(${buzz(t, 14.5, 1.4)}deg)`);
+    $('p4').style.opacity = p * (1 - out);
+    dropIn($('n4'), t, 14.5);
+  }
+
+  // ---- 5 · Outro (17.0 – 21.0)
+  if (t >= 17) {
+    riseIO($('s5logo'), t, 17.05, .6, 99);
+    riseIO($('s5h'), t, 17.15, .7, 99, .3, 34);
+    riseIO($('s5cta'), t, 17.5, .6, 99);
+    riseIO($('s5url'), t, 17.65, .6, 99, .3, 16);
+  }
+};
+window.ready = whenReady(window.render);
+</script>
+</body>
+</html>
