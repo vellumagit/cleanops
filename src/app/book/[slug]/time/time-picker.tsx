@@ -196,7 +196,11 @@ export function TimePicker({
                 {days.map((d) => (
                   <li key={d.ymd}>
                     <button type="button" onClick={() => setDay(d)} className={big} data-day={d.ymd}>
-                      <span>{d.label}</span>
+                      <span className="min-w-0">
+                        <span className="block">{d.label}</span>
+                        {/* Only where some days are booked straight away and this one isn't. */}
+                        {d.held && !held && <span className="block text-sm font-normal text-muted-foreground">We confirm this one by email</span>}
+                      </span>
                       <span className="shrink-0 text-sm font-normal text-muted-foreground">
                         {d.times.length === 1 ? "1 time" : `${d.times.length} times`}
                       </span>
@@ -337,10 +341,10 @@ export function TimePicker({
             style={{ ...button, borderWidth: 1, borderStyle: "solid" }}
             className="flex min-h-14 w-full items-center justify-center rounded-xl px-5 text-lg font-semibold transition-opacity hover:opacity-90 disabled:opacity-60"
           >
-            {booking ? "Booking…" : held ? "Ask for this time" : "Book this clean"}
+            {booking ? "Booking…" : held || day.held ? "Ask for this time" : "Book this clean"}
           </button>
           <p className="text-sm text-muted-foreground">
-            {held
+            {held || day.held
               ? `${companyName} holds this time for you and confirms it by email.`
               : `This books your clean with ${companyName}. You'll get a confirmation by email.`}
           </p>

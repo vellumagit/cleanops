@@ -159,6 +159,40 @@ describe.skipIf(!ready)("visitors taking the same time at once, on a real server
     expect(rows.length).toBeLessThanOrEqual(2);
   });
 
+  it("a limit of three a week, twelve visitors at twelve different times at once: three are booked, the rest wait", async () => {
+    const s = await shop("Limit", 12);
+    await api.sql("update public.booking_pages set instant_per_week = 3 where organization_id = $1", [s.org]);
+    // A whole week, so every one of them is in the same count.
+    const monday = [...Array(14).keys()].map((n) => dayOut(n + 7)).find((d) => new Date(`${d}T12:00:00Z`).getUTCDay() === 1)!;
+    const starts = [0, 1, 2, 3].flatMap((d) =>
+      ["09:00", "12:00", "15:00"].map((t) => at(new Date(Date.parse(`${monday}T12:00:00Z`) + d * 86_400_000).toISOString().slice(0, 10), t)),
+    );
+    const results = await Promise.all(
+      starts.map(async (startMs, i) =>
+        online.bookTimeOnline({
+          organizationId: s.org,
+          mode: "instant",
+          serviceId: s.service,
+          startMs,
+          client: { id: await addClient(api.sql, s.org, `Limited ${i + 1}`), name: `Limited ${i + 1}` },
+          address: `${i + 1} Limit Lane`,
+          note: "",
+        }),
+      ),
+    );
+    expect(results.every((r) => r.ok)).toBe(true);
+    const by = await api.sql<{ status: string; n: number }>(
+      "select status::text as status, count(*)::int as n from public.bookings where organization_id = $1 group by 1 order by 1",
+      [s.org],
+    );
+    expect(by).toEqual([
+      { status: "confirmed", n: 3 },
+      { status: "pending", n: 9 },
+    ]);
+    // What each visitor was told is what was saved.
+    expect(results.filter((r) => r.ok && r.status === "confirmed")).toHaveLength(3);
+  });
+
   it("neighbouring times, one cleaner, all at once: no two visits overlap", async () => {
     const s = await shop("Neighbours", 1);
     const day = dayOut(4);

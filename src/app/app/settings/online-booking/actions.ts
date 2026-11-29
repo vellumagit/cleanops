@@ -7,6 +7,7 @@ import { allowDbErrors } from "@/lib/supabase/query-guard";
 import { isPriceMode, nameProblem, tidyName } from "@/lib/booking-page-rules";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { parseRulesForm } from "@/lib/open-time-rules";
+import { readWeekLimit } from "@/lib/online-week";
 
 /**
  * Settings, Online booking: a company makes its own booking page here, and
@@ -213,6 +214,15 @@ export async function saveOpenTimeRulesAction(_prev: OnlineBookingState, formDat
     changeNotice = Number(noticeText);
   }
 
+  // How many a week without asking. The field is only on the form while
+  // visitors book straight away; without it, it is left as it is.
+  let perWeek: { limit: number | null } | null = null;
+  if (formData.has("instant_per_week")) {
+    const read = readWeekLimit(String(formData.get("instant_per_week") ?? ""));
+    if (!read.ok) return { error: read.error };
+    perWeek = { limit: read.limit };
+  }
+
   const { data: saved, error } = (await supabase
     .from("booking_pages" as never)
     .update({
@@ -223,6 +233,7 @@ export async function saveOpenTimeRulesAction(_prev: OnlineBookingState, formDat
       slot_step_minutes: parsed.rules.stepMinutes,
       ...(timeBooking ? { time_booking: timeBooking } : {}),
       ...(changeNotice !== null ? { change_notice_hours: changeNotice } : {}),
+      ...(perWeek ? { instant_per_week: perWeek.limit } : {}),
     } as never)
     .eq("organization_id" as never, orgId as never)
     .select("slug")) as unknown as { data: Array<{ slug: string }> | null; error: { message: string } | null };
@@ -256,7 +267,7 @@ export async function saveOpenTimeRulesAction(_prev: OnlineBookingState, formDat
       action: "update",
       entity: "settings",
       entity_id: orgId,
-      after: { booking_page: saved[0].slug, time_booking: timeBooking },
+      after: { booking_page: saved[0].slug, time_booking: timeBooking, ...(perWeek ? { instant_per_week: perWeek.limit } : {}) },
     });
   }
   refresh(saved[0].slug);

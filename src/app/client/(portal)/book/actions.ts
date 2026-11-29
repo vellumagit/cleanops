@@ -37,7 +37,12 @@ export async function clientOpenTimesAction(serviceId: string, fromYmd: string |
   const found = await offerFor(client.organization_id, String(serviceId ?? ""));
   if (!found) return none("This can't be booked online right now.");
   const from = fromYmd && /^\d{4}-\d{2}-\d{2}$/.test(fromYmd) ? fromYmd : undefined;
-  const res = await publicOpenTimes({ organizationId: client.organization_id, serviceId: found.service.id, fromYmd: from });
+  const res = await publicOpenTimes({
+    organizationId: client.organization_id,
+    mode: found.offer.page.time_booking === "instant" ? "instant" : "approve",
+    serviceId: found.service.id,
+    fromYmd: from,
+  });
   if (!res.ok) return none(res.error);
   return { days: res.days, nextFrom: res.nextFrom };
 }

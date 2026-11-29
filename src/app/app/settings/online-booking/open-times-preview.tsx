@@ -2,6 +2,8 @@ import { loadOpenTimes } from "@/lib/open-times-load";
 import { noTimesSentence } from "@/lib/open-times";
 import { timeLabel } from "@/lib/availability-week";
 import { formatDurationMinutes } from "@/lib/format";
+import { weekStart } from "@/lib/online-week";
+import { onlineByWeek } from "@/lib/online-week-limit";
 
 /**
  * "What a visitor would see": the open times for one service over a week,
@@ -14,11 +16,14 @@ import { formatDurationMinutes } from "@/lib/format";
  */
 export async function OpenTimesPreview({
   organizationId,
+  perWeek,
   services,
   serviceId,
   fromYmd,
 }: {
   organizationId: string;
+  /** Visits a week booked straight away, when there is a limit. */
+  perWeek: number | null;
   services: Array<{ id: string; name: string; minutes: number | null }>;
   serviceId: string | null;
   fromYmd: string | null;
@@ -33,6 +38,16 @@ export async function OpenTimesPreview({
     } catch (err) {
       console.error("[online-booking] preview failed:", err);
       failed = true;
+    }
+  }
+  // How much of the limit each week shown has used.
+  let weeks: Array<{ monday: string; n: number }> = [];
+  if (perWeek !== null && loaded?.ok) {
+    try {
+      const counts = await onlineByWeek(organizationId, loaded.days[0].ymd, loaded.days[loaded.days.length - 1].ymd, loaded.tz);
+      weeks = [...new Set(loaded.days.map((d) => weekStart(d.ymd)))].map((monday) => ({ monday, n: counts.get(monday) ?? 0 }));
+    } catch (err) {
+      console.error("[online-booking] could not count the weeks:", err);
     }
   }
   const dayLabel = (ymd: string) =>
@@ -98,6 +113,18 @@ export async function OpenTimesPreview({
               ? "Nobody is set to take online bookings."
               : `Taking online bookings: ${loaded.cleaners.map((c) => c.name).join(", ")}.`}
           </p>
+          {weeks.length > 0 && (
+            <ul className="space-y-1 text-sm" data-testid="preview-weeks">
+              {weeks.map((w) => (
+                <li key={w.monday} className={w.n >= perWeek! ? "font-medium text-amber-700 dark:text-amber-400" : "text-muted-foreground"}>
+                  Week of {new Date(`${w.monday}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" })}:{" "}
+                  {w.n >= perWeek!
+                    ? `${w.n} booked online, and your limit is ${perWeek}. New ones wait for you to confirm.`
+                    : `${w.n} of ${perWeek} booked online.`}
+                </li>
+              ))}
+            </ul>
+          )}
           <ul className="divide-y divide-border rounded-md border border-border" data-testid="preview-days">
             {loaded.days.map((d) => (
               <li key={d.ymd} className="p-3" data-day={d.ymd}>

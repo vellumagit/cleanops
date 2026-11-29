@@ -207,6 +207,163 @@ describe.skipIf(!hasPostgrest)("switched off, which is how every page starts", {
   });
 });
 
+/**
+ * Brian, 2026-11-28: "I can take like 10 extra bookings per week, booked
+ * directly without my approval." Past that many, the rest are held.
+ */
+describe.skipIf(!hasPostgrest)("so many a week without asking", { timeout: 120_000 }, () => {
+  /** The Monday after next, so a whole week and the one after it are open. */
+  const monday = (() => {
+    for (let n = 7; ; n++) if (new Date(`${dayOut(n)}T12:00:00Z`).getUTCDay() === 1) return n;
+  })();
+  const MON = dayOut(monday);
+  const WED = dayOut(monday + 2);
+  const SUN = dayOut(monday + 6);
+  const NEXT_MON = dayOut(monday + 7);
+  const limited = async (perWeek: number | null, mode: Mode = "instant") => {
+    const c = await company(mode, { takers: "both" });
+    await api.sql("update public.booking_pages set instant_per_week = $2 where organization_id = $1", [c.org, perWeek]);
+    return c;
+  };
+  const take = async (c: Co, ymd: string, hhmm: string, over: Record<string, string> = {}) => {
+    const res = await press(c, { at: String(regina(ymd, hhmm)), ...over });
+    expect(res.error, api.log()).toBeUndefined();
+    return res.done?.held;
+  };
+  const heldDays = async (c: Co) => {
+    const days = (await times(c, c.standard, MON)).days;
+    return Object.fromEntries(days.map((d) => [d.ymd, d.held]));
+  };
+
+  it("the first so many are booked; the next for that week is held, and everyone is told the truth", async () => {
+    const c = await limited(2);
+    expect((await heldDays(c))[WED]).toBe(false);
+    // The week's two edges count as that week.
+    expect(await take(c, MON, "09:00")).toBe(false);
+    expect(await take(c, SUN, "15:00")).toBe(false);
+
+    // Said before they pick: every day of that week, and no day of the next.
+    const shown = await heldDays(c);
+    for (const ymd of [MON, WED, SUN]) expect(shown[ymd], ymd).toBe(true);
+    expect(shown[NEXT_MON]).toBe(false);
+
+    outbox.email.length = 0;
+    const email = `third.${Date.now()}@example.test`;
+    expect(await take(c, WED, "10:00", { email })).toBe(true);
+    const third = (await visits(c)).at(-1)!;
+    expect(third).toMatchObject({ status: "pending", online: true, lead: null });
+    expect(outbox.email.filter((m) => m.to === email).map((m) => m.subject)).toEqual([`${c.name} is holding your time`]);
+    const told = await notices(c, "Online booking to confirm: Dana Whitfield");
+    expect(told.map((n) => n.r)).toContain(c.owner.membershipId);
+    expect(told[0].body).toContain("That week has reached your 2 online bookings, so this one waits for you.");
+    // A held time is nobody else's: the third person isn't offered it twice over.
+    expect(await lifecycle(third.client)).toBe("lead");
+
+    // Another week is its own count.
+    expect(await take(c, NEXT_MON, "09:00")).toBe(false);
+  });
+
+  it("cancelling one gives its place back; the office's own visits never use one up", async () => {
+    const c = await limited(1);
+    const client = await addClient(api.sql, c.org, "By Phone");
+    for (const hhmm of ["09:00", "12:00"]) await addBooking(api.sql, c.org, client, { scheduledAt: new Date(regina(MON, hhmm)).toISOString(), status: "confirmed" });
+    expect(await take(c, WED, "09:00")).toBe(false);
+    expect(await take(c, WED, "13:00")).toBe(true);
+    const [first] = (await visits(c)).filter((v) => v.online);
+    await api.sql("update public.bookings set status = 'cancelled' where id = $1", [first.id]);
+    // The one waiting still holds a place: someone new doesn't jump it.
+    expect(await take(c, WED, "09:00")).toBe(true);
+    await api.sql("update public.bookings set status = 'cancelled' where organization_id = $1 and booked_online_at is not null", [c.org]);
+    expect((await heldDays(c))[WED]).toBe(false);
+    expect(await take(c, WED, "09:00")).toBe(false);
+  });
+
+  it("no limit is no limit, and a company that confirms each one is unchanged by it", async () => {
+    const open = await limited(null);
+    for (const hhmm of ["09:00", "12:00", "15:00"]) expect(await take(open, WED, hhmm)).toBe(false);
+    const confirming = await limited(5, "approve");
+    expect((await heldDays(confirming))[WED]).toBe(true);
+    expect(await take(confirming, WED, "09:00")).toBe(true);
+    const told = await notices(confirming, "Online booking to confirm: Dana Whitfield");
+    expect(told[0].body).not.toContain("reached your");
+  });
+
+  it("a signed-in client's booking counts and is held the same way", async () => {
+    const c = await limited(1);
+    expect(await take(c, MON, "09:00")).toBe(false);
+    const { clientBookTimeAction, clientOpenTimesAction } = await import("@/app/client/(portal)/book/actions");
+    const client = await addClient(api.sql, c.org, "Regular");
+    const [user] = await api.sql<{ id: string }>("insert into auth.users (email, raw_user_meta_data) values ($1, '{}'::jsonb) returning id", [`reg.${Date.now()}@example.test`]);
+    await api.sql("update public.clients set profile_id = $2, email = $3 where id = $1", [client, user.id, "reg@example.test"]);
+    request.cookies = api.sessionCookies(user.id);
+    const days = (await clientOpenTimesAction(c.standard, MON)).days;
+    expect(days.find((d) => d.ymd === WED)?.held).toBe(true);
+    const res = await clientBookTimeAction({}, form({ service_id: c.standard, at: String(regina(WED, "10:00")), address: "12 Elm Street" }));
+    await settle();
+    expect(res, api.log()).toMatchObject({ done: { held: true } });
+  });
+
+  it("a booking can't be slipped into a full week by moving it there; moving within its own week is fine", async () => {
+    const c = await limited(1);
+    expect(await take(c, MON, "09:00")).toBe(false);
+    expect(await take(c, NEXT_MON, "09:00")).toBe(false);
+    const { moveVisit, visitOpenTimes } = await import("@/lib/visit-move");
+    const row = async (id: string) =>
+      (
+        await api.sql<import("@/lib/visit-move").MovableVisit>(
+          `select id, organization_id, client_id, series_id, scheduled_at, duration_minutes, status::text as status, archived_at,
+                  assigned_to, service_type_label, service_type::text as service_type from public.bookings where id = $1`,
+          [id],
+        )
+      )[0];
+    const later = await row((await visits(c)).at(-1)!.id);
+    const open = await visitOpenTimes(later, MON);
+    const offered = open.ok ? open.days.map((d) => d.ymd) : [];
+    expect(offered).toContain(NEXT_MON);
+    for (const ymd of [MON, WED, SUN]) expect(offered, ymd).not.toContain(ymd);
+    const who = { id: later.client_id, name: "Dana Whitfield" };
+    expect(await moveVisit(who, later, regina(WED, "10:00"))).toEqual({ ok: false, taken: true });
+    expect(await moveVisit(who, later, regina(NEXT_MON, "13:00")), api.log()).toMatchObject({ ok: true });
+
+    // A visit the office made isn't an online booking, wherever it goes.
+    const phoned = await addClient(api.sql, c.org, "By Phone");
+    const made = await addBooking(api.sql, c.org, phoned, { scheduledAt: new Date(regina(NEXT_MON, "09:00")).toISOString(), status: "confirmed" });
+    await addCrew(api.sql, c.org, made, c.bea.membershipId);
+    expect(await moveVisit({ id: phoned, name: "By Phone" }, await row(made), regina(WED, "10:00")), api.log()).toMatchObject({ ok: true });
+  });
+
+  it("the owner sets it with the hours, in words when it isn't a number; a form without it leaves it alone", async () => {
+    const c = await company("instant");
+    const fields: Record<string, string> = { min_notice_hours: "24", max_days_ahead: "60", gap_minutes: "30", slot_step_minutes: "60", time_booking: "instant" };
+    for (const d of [0, 1, 2, 3, 4, 5, 6]) Object.assign(fields, { [`open_${d}`]: "on", [`start_${d}`]: "09:00", [`end_${d}`]: "17:00" });
+    const save = (who: Member, over: Record<string, string>) => as(who, () => settings.saveOpenTimeRulesAction({}, form({ ...fields, ...over })));
+    const now = async () => (await api.sql<{ n: number | null }>("select instant_per_week as n from public.booking_pages where organization_id = $1", [c.org]))[0].n;
+
+    expect((await save(c.owner, { instant_per_week: "10" })).error, api.log()).toBeUndefined();
+    expect(await now()).toBe(10);
+    for (const bad of ["0", "501", "ten", "2.5"]) expect((await save(c.owner, { instant_per_week: bad })).error, bad).toMatch(/^Bookings a week without asking you:/);
+    expect((await save(c.manager, { instant_per_week: "99" })).error).toMatch(/Only owners and admins/);
+    expect(await now()).toBe(10);
+    // An older tab, or a page that confirms each one, doesn't post it.
+    expect((await save(c.admin, { time_booking: "approve" })).error).toBeUndefined();
+    expect(await now()).toBe(10);
+    expect((await save(c.owner, { instant_per_week: "" })).error).toBeUndefined();
+    expect(await now()).toBeNull();
+  });
+
+  it("is safe to run the database change twice, and the database refuses a limit that makes no sense", async () => {
+    const { readFileSync } = await import("node:fs");
+    await api.db.exec(readFileSync("supabase/migrations/20261129010000_online_weekly_limit.sql", "utf8"));
+    const c = await company("instant");
+    for (const n of [0, -1, 501]) await expect(api.sql("update public.booking_pages set instant_per_week = $2 where organization_id = $1", [c.org, n])).rejects.toThrow(/instant_per_week/);
+    // Nobody signed in can call it: only the app's own server.
+    const granted = await api.sql<{ g: string }>(
+      "select grantee as g from information_schema.routine_privileges where routine_name = 'insert_online_booking' and grantee in ('anon', 'authenticated', 'PUBLIC')",
+    );
+    expect(granted).toEqual([]);
+  });
+});
+
 describe.skipIf(!hasPostgrest)("booked straight away", { timeout: 120_000 }, () => {
   it("the visitor sees days and times and nothing else; a booking is a real, confirmed visit, with nobody on it, and the office is emailed", async () => {
     const c = await company("instant");
@@ -217,7 +374,8 @@ describe.skipIf(!hasPostgrest)("booked straight away", { timeout: 120_000 }, () 
     // Days and start times only: nobody's name or id, no reasons.
     const raw = JSON.stringify(shown);
     for (const m of [c.anna, c.bea, c.owner]) expect(raw).not.toContain(m.membershipId);
-    expect(Object.keys(shown.days[0]).sort()).toEqual(["label", "times", "ymd"]);
+    expect(Object.keys(shown.days[0]).sort()).toEqual(["held", "label", "times", "ymd"]);
+    expect(shown.days.every((d) => d.held === false)).toBe(true);
     expect(Object.keys(shown.days[0].times[0]).sort()).toEqual(["at", "label"]);
     expect(shown.days.find((d) => d.ymd === D)?.times.map((t) => t.label)).toEqual(HOURLY);
 

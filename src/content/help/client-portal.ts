@@ -77,7 +77,7 @@ Each service in **Services on your page** also shows its length and takes a numb
 
 - **No, requests only**: your page has **Ask for a clean** and nothing else. This is where every page starts.
 - **Yes, and I confirm each one**: a visitor picks a time and the visit is saved as **Pending**. The time is held, so nobody else can take it, and the visitor is emailed that it isn't confirmed yet.
-- **Yes, booked straight away**: the visit is saved as **Confirmed** and the visitor gets a confirmation.
+- **Yes, booked straight away**: the visit is saved as **Confirmed** and the visitor gets a confirmation. You can set how many a week go through this way: see *A limit on bookings a week* below.
 
 With either "Yes", your page gains a **Book a clean** button. It asks one thing a screen: what they'd like, which day, what time, then the address and their name and email. Only services that are ticked to show and have a length can be booked this way. If nobody is ticked to take online bookings, or no hours are saved, there are no times to pick.
 
@@ -92,6 +92,18 @@ What a booking does:
 - A confirmed visitor always gets a confirmation email with a button to see or change the visit: your own confirmation if you have it switched on, a plain one from your company if you don't.
 
 **To confirm a held booking**, open it and set its status to **Confirmed**. The visitor gets the confirmation then. **To decline it**, set it to **Cancelled**, which gives the time back.
+
+### A limit on bookings a week
+
+With **Yes, booked straight away**, **Bookings a week without asking you** sets how many visits a week your page can book on its own. Say 10: the first 10 booked online for a week go straight on your calendar. From then on, a booking for that week is held and waits for you to confirm, as if you confirmed each one. Other weeks carry on as normal. Leave it empty for no limit.
+
+- A week is Monday to Sunday, and it's the week of the visit, not the day it was booked.
+- It counts visits booked online for that week, from your page or a client's own account, whether they're confirmed or still waiting for you. Cancelled ones don't count, and neither do visits your office books.
+- Visitors see **We confirm this one by email** on the days it applies to, before they pick a time.
+- A client can't move a visit that was booked online into a week that has reached the limit. Moving it within its own week is fine.
+- **What a visitor would see** shows how many are booked for each week it lists.
+
+It sits on top of your cleaners' free time: a time is still only offered when enough of the people you ticked are free.
 
 If two people press the same time at the same moment and there's only room for one, whoever pressed first gets it and the other is shown the times still open.
 

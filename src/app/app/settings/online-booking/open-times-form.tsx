@@ -23,7 +23,10 @@ export function OpenTimesForm({
   people,
   timeBooking,
   changeNoticeHours,
+  instantPerWeek,
 }: {
+  /** Visits a week booked without asking; null for no limit. */
+  instantPerWeek: number | null;
   /** Hours before a visit up to which a client can change or cancel it themselves. */
   changeNoticeHours: number;
   /** Whether a visitor can pick a time, and whether the office confirms it. */
@@ -38,6 +41,7 @@ export function OpenTimesForm({
     Object.fromEntries(WEEKDAYS.map(({ day }) => [day, (start[day]?.length ?? 0) > 0])),
   );
   const ticked = people.filter((p) => p.takes).length;
+  const [mode, setMode] = useState(timeBooking);
 
   return (
     <form onReset={keepFormOnSave} action={save} className="space-y-5 rounded-lg border border-border bg-card p-5">
@@ -66,12 +70,34 @@ export function OpenTimesForm({
         htmlFor="time_booking"
         hint="Off: your page takes requests only. The other two add a Book a clean button to your page."
       >
-        <FormSelect id="time_booking" name="time_booking" defaultValue={timeBooking}>
+        <FormSelect
+          id="time_booking"
+          name="time_booking"
+          defaultValue={timeBooking}
+          onChange={(e) => setMode(e.target.value as typeof timeBooking)}
+        >
           <option value="off">No, requests only</option>
           <option value="approve">Yes, and I confirm each one (the time is held until I do)</option>
           <option value="instant">Yes, booked straight away</option>
         </FormSelect>
       </FormField>
+
+      {mode === "instant" && (
+        <FormField
+          label="Bookings a week without asking you"
+          htmlFor="instant_per_week"
+          hint="Visits booked online for one week, Monday to Sunday. After that many, the next ones for that week are held and wait for you to confirm. Cancelled ones don't count. Leave it empty for no limit."
+        >
+          <Input
+            id="instant_per_week"
+            name="instant_per_week"
+            inputMode="numeric"
+            defaultValue={instantPerWeek === null ? "" : String(instantPerWeek)}
+            placeholder="No limit"
+            className="w-32"
+          />
+        </FormField>
+      )}
 
       <fieldset>
         <legend className="text-sm font-medium">Opening hours</legend>

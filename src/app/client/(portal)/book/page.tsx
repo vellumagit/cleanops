@@ -8,6 +8,7 @@ import { publicPrice } from "@/lib/booking-page-rules";
 import { formatCurrencyCents, formatDurationMinutes } from "@/lib/format";
 import { brandButtonColors } from "@/lib/readable-on";
 import { onSiteMinutes } from "@/lib/open-times";
+import { weekLimit } from "@/lib/online-week-limit";
 import { orgDividesCrewHours } from "@/lib/crew-hours";
 import { getOrgCurrency } from "@/lib/org-currency";
 import { TimePicker } from "@/app/book/[slug]/time/time-picker";
@@ -45,6 +46,8 @@ export default async function ClientBookPage() {
   ]);
   const company = org?.name ?? client.organization_name;
   const held = offer.page.time_booking === "approve";
+  // Booked straight away up to so many a week, and confirmed after that.
+  const limited = !held && (await weekLimit(client.organization_id).catch(() => null)) !== null;
 
   return (
     <div className="space-y-6">
@@ -52,7 +55,11 @@ export default async function ClientBookPage() {
         <h1 className="text-2xl font-bold">Book a clean</h1>
         <p className="mt-1 text-base text-muted-foreground">
           Pick a time that suits you.{" "}
-          {held ? `${company} confirms it by email.` : "It's booked straight away."}
+          {held
+            ? `${company} confirms it by email.`
+            : limited
+              ? `Most times are booked straight away. In a busy week, ${company} confirms it by email.`
+              : "It's booked straight away."}
         </p>
       </div>
 

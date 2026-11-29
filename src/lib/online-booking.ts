@@ -9,6 +9,8 @@ import { timeLabel } from "@/lib/availability-week";
 import { loadOpenTimes } from "@/lib/open-times-load";
 import { onSiteMinutes } from "@/lib/open-times";
 import { getOrgTimezone } from "@/lib/org-timezone";
+import { weekStart } from "@/lib/online-week";
+import { fullWeeks, weekBounds, weekLimit } from "@/lib/online-week-limit";
 
 /**
  * A visitor books a time on a company's page (roadmap phase 3).
@@ -50,7 +52,13 @@ export function whenLabel(startMs: number, tz: string): string {
   return `${dayLabel(zonedYmd(new Date(startMs), tz))} at ${timeLabel(`${pad(p.hour)}:${pad(p.minute)}`)}`;
 }
 
-export type PublicDay = { ymd: string; label: string; times: Array<{ at: number; label: string }> };
+export type PublicDay = {
+  ymd: string;
+  label: string;
+  times: Array<{ at: number; label: string }>;
+  /** A time on this day is held for the office to confirm, not booked. */
+  held?: boolean;
+};
 
 /**
  * The days with open times, for a visitor: only days that have any, and
@@ -59,6 +67,8 @@ export type PublicDay = { ymd: string; label: string; times: Array<{ at: number;
  */
 export async function publicOpenTimes(input: {
   organizationId: string;
+  /** Booked straight away, or held for the office to confirm. */
+  mode: Exclude<TimeBookingMode, "off">;
   serviceId: string;
   fromYmd?: string;
   now?: number;
@@ -66,10 +76,27 @@ export async function publicOpenTimes(input: {
   const span = 14;
   const loaded = await loadOpenTimes({ organizationId: input.organizationId, serviceId: input.serviceId, fromYmd: input.fromYmd, days: span, now: input.now });
   if (!loaded.ok) return { ok: false, error: "This can't be booked online right now." };
+  const last = loaded.days[loaded.days.length - 1];
+  // Weeks that have had as many as the company books straight away: said
+  // before they pick, not after (lib/online-week-limit.ts). Not knowing is
+  // said as "held", which is the promise we can keep either way.
+  let full: Set<string> | "unknown" = new Set();
+  if (input.mode === "instant" && last) {
+    try {
+      full = await fullWeeks(input.organizationId, loaded.days[0].ymd, last.ymd, loaded.tz);
+    } catch (err) {
+      console.error("[online-booking] could not count the week:", err);
+      full = "unknown";
+    }
+  }
   const days = loaded.days
     .filter((d) => d.times.length > 0)
-    .map((d) => ({ ymd: d.ymd, label: dayLabel(d.ymd), times: d.times.map((t) => ({ at: t.startMs, label: timeLabel(t.hhmm) })) }));
-  const last = loaded.days[loaded.days.length - 1];
+    .map((d) => ({
+      ymd: d.ymd,
+      label: dayLabel(d.ymd),
+      times: d.times.map((t) => ({ at: t.startMs, label: timeLabel(t.hhmm) })),
+      held: input.mode === "approve" || full === "unknown" || full.has(weekStart(d.ymd)),
+    }));
   const more = last && last.reason !== "too_far";
   return { ok: true, days, nextFrom: more ? addDays(last.ymd, 1) : null };
 }
@@ -130,14 +157,25 @@ async function bookOnce(input: BookInput): Promise<BookTimeResult & { lost?: boo
   if (!day || !slot) return { ok: false, taken: true };
 
   const scheduledAt = new Date(input.startMs).toISOString();
-  const status = input.mode === "instant" ? "confirmed" : "pending";
+  // How many a week the company books straight away, and that week's edges.
+  // The database counts under its own lock and saves this one Pending when
+  // the week has had that many (migration 20261129010000).
+  const week = weekBounds(ymd, tz);
+  let limit: number | null = null;
+  try {
+    if (input.mode === "instant") limit = await weekLimit(orgId, admin);
+  } catch (err) {
+    // Not knowing the limit is no reason to book past it.
+    console.error("[online-booking] could not read the week's limit:", err);
+    return { ok: false, error: "We couldn't save your booking. Try again in a moment." };
+  }
   // With nobody on it: the office chooses who. Saved by the database one
   // online booking at a time for this company, and only if the visits
   // nobody is on yet still leave enough of the free cleaners for this one
   // (migration 20261125020000). Checked from here after the insert, two
   // visitors saving at once could both stay.
   const endMs = input.startMs + onSiteMinutes(loaded.service.minutes, loaded.service.crewSize, loaded.shares) * 60_000;
-  const { data: madeId, error: madeErr } = (await admin.rpc("insert_online_booking_if_room" as never, {
+  const { data: made, error: madeErr } = (await admin.rpc("insert_online_booking" as never, {
     p_row: {
       organization_id: orgId,
       client_id: input.client.id,
@@ -147,7 +185,7 @@ async function bookOnce(input: BookInput): Promise<BookTimeResult & { lost?: boo
       service_type: loaded.service.category ?? "other",
       service_type_id: loaded.service.id,
       service_type_label: loaded.service.name,
-      status,
+      status: input.mode === "instant" ? "confirmed" : "pending",
       total_cents: Math.max(0, loaded.service.priceCents ?? 0),
       address: input.address || null,
       booked_online_at: new Date().toISOString(),
@@ -157,15 +195,18 @@ async function bookOnce(input: BookInput): Promise<BookTimeResult & { lost?: boo
     p_need: loaded.service.crewSize,
     p_gap_minutes: Math.max(0, loaded.rules.gapMinutes),
     p_shares: loaded.shares,
-  } as never)) as unknown as { data: string | null; error: { message: string } | null };
+    p_week_from: week.from,
+    p_week_to: week.to,
+    p_week_limit: limit,
+  } as never)) as unknown as { data: { id: string; status: "pending" | "confirmed" } | null; error: { message: string } | null };
   if (madeErr) {
     console.error("[online-booking] save failed:", madeErr.message);
     return { ok: false, error: "We couldn't save your booking. Try again in a moment." };
   }
   // No room: someone took the last free person a moment ago. Worked out
   // again, in case someone else is still free then.
-  if (!madeId) return { ok: false, taken: true, lost: true };
-  const made = { id: madeId };
+  if (!made) return { ok: false, taken: true, lost: true };
+  const status = made.status;
 
   // A new visit: the job rules hear about it like any other.
   const { syncJob } = await import("@/lib/job-sync");
@@ -190,7 +231,7 @@ async function bookOnce(input: BookInput): Promise<BookTimeResult & { lost?: boo
   }
 
   const when = whenLabel(input.startMs, tz);
-  await afterBooking({ organizationId: orgId, bookingId: made.id, status, client: input.client, when, scheduledAt, service: loaded.service, address: input.address || null, via: input.via ?? "page" });
+  await afterBooking({ organizationId: orgId, bookingId: made.id, status, client: input.client, when, scheduledAt, service: loaded.service, address: input.address || null, via: input.via ?? "page", pastLimit: input.mode === "instant" && status === "pending" ? limit : null });
 
   for (const path of ["/app/bookings", "/app/calendar", "/app/scheduling", "/app", "/app/leads"]) revalidatePath(path);
   return { ok: true, bookingId: made.id, status, when };
@@ -270,6 +311,8 @@ async function afterBooking(b: {
   service: { name: string; minutes: number; category: string | null };
   address: string | null;
   via: "page" | "client_area";
+  /** Held because the week has had as many as the company books straight away. */
+  pastLimit: number | null;
 }) {
   const attempt = async (what: string, work: () => Promise<unknown>) => {
     try {
@@ -292,7 +335,7 @@ async function afterBooking(b: {
       title: b.status === "pending" ? `Online booking to confirm: ${b.client.name}` : `New online booking: ${b.client.name}`,
       body:
         b.status === "pending"
-          ? `${b.client.name} picked ${b.when} for ${b.service.name} ${where}. The time is held. Confirm it or decline it, and put a cleaner on it.`
+          ? `${b.client.name} picked ${b.when} for ${b.service.name} ${where}. The time is held.${b.pastLimit ? ` That week has reached your ${b.pastLimit} online bookings, so this one waits for you.` : ""} Confirm it or decline it, and put a cleaner on it.`
           : `${b.client.name} booked ${b.service.name} for ${b.when} ${where}. Nobody is on it yet: put a cleaner on it.`,
       href: `/app/bookings/${b.bookingId}`,
       channels: { email: true },

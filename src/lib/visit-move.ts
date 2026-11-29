@@ -7,6 +7,7 @@ import { isDoubleBookingError } from "@/lib/crew-clash-text";
 import { getOrgTimezone } from "@/lib/org-timezone";
 import { runtimeKnowsZone } from "@/lib/tz-probe";
 import { zonedYmd } from "@/lib/wall-clock";
+import { weekStart } from "@/lib/online-week";
 import { scheduleFromWallClock } from "@/lib/scheduled-local";
 import { timeLabel } from "@/lib/availability-week";
 import { loadOpenTimes } from "@/lib/open-times-load";
@@ -78,7 +79,7 @@ export async function clientChangeRules(organizationId: string, admin: Admin = c
 }
 
 /** Who is on the visit. `unstaffedNeed`: booked online, nobody on it yet, and how many it needs. */
-type Crew = { ids: string[]; ownTimes: boolean; dividesHours: boolean; unstaffedNeed: number | null };
+type Crew = { ids: string[]; ownTimes: boolean; dividesHours: boolean; unstaffedNeed: number | null; bookedOnline: boolean };
 
 async function crewOf(visit: MovableVisit, admin: Admin): Promise<Crew> {
   const [rowsRes, bookingRes] = await Promise.all([
@@ -105,6 +106,7 @@ async function crewOf(visit: MovableVisit, admin: Admin): Promise<Crew> {
     ids,
     ownTimes: (Array.isArray(splits) && splits.length > 0) || rows.some((r) => r.split_start_offset_minutes != null || r.split_duration_minutes != null),
     dividesHours: bookingRes.data?.divide_hours_evenly === true,
+    bookedOnline: Boolean(bookingRes.data?.booked_online_at),
     unstaffedNeed:
       ids.length === 0 && bookingRes.data?.booked_online_at ? Math.max(1, bookingRes.data.service?.online_crew_size ?? 1) : null,
   };
@@ -148,6 +150,20 @@ export async function visitMoveState(visit: MovableVisit, now: number = Date.now
   return { allowed: true, crew, rules };
 }
 
+/**
+ * The weeks this visit can't be moved into: it was booked online, and they
+ * have had as many of those as the company takes without being asked.
+ * Otherwise a booking for a quiet week could be moved into a full one.
+ * Its own week is never one of them: moving within it adds nothing.
+ */
+async function closedWeeks(visit: MovableVisit, crew: Crew, fromYmd: string, toYmd: string, tz: string): Promise<Set<string>> {
+  if (!crew.bookedOnline) return new Set();
+  const { fullWeeks } = await import("@/lib/online-week-limit");
+  const full = await fullWeeks(visit.organization_id, fromYmd, toYmd, tz);
+  full.delete(weekStart(zonedYmd(new Date(visit.scheduled_at), tz)));
+  return full;
+}
+
 /** The open days and times this visit could move to. Never its current time. */
 export async function visitOpenTimes(
   visit: MovableVisit,
@@ -171,7 +187,9 @@ export async function visitOpenTimes(
   });
   if (!loaded.ok) return { ok: false, error: "This visit can't be moved here. Call us and we'll help." };
   const current = new Date(visit.scheduled_at).getTime();
+  const closed = await closedWeeks(visit, state.crew, loaded.days[0].ymd, loaded.days[loaded.days.length - 1].ymd, loaded.tz);
   const days = loaded.days
+    .filter((d) => !closed.has(weekStart(d.ymd)))
     .map((d) => ({ ymd: d.ymd, label: dayLabel(d.ymd), times: d.times.filter((t) => t.startMs !== current).map((t) => ({ at: t.startMs, label: timeLabel(t.hhmm) })) }))
     .filter((d) => d.times.length > 0);
   const last = loaded.days[loaded.days.length - 1];
@@ -209,6 +227,7 @@ export async function moveVisit(client: { id: string; name: string }, visit: Mov
   });
   const slot = loaded.ok ? loaded.days[0]?.times.find((t) => t.startMs === startMs) : null;
   if (!slot) return { ok: false, taken: true };
+  if ((await closedWeeks(visit, state.crew, ymd, ymd, tz)).has(weekStart(ymd))) return { ok: false, taken: true };
 
   const wall = scheduleFromWallClock(`${ymd}T${slot.hhmm}`, tz);
   // 23P01: the database refusing a cleaner who is booked then. Expected

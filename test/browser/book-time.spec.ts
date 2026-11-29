@@ -154,4 +154,70 @@ describe("booking a time on a company's page", () => {
       await phone.close();
     }
   });
+
+  /** Brian, 2026-11-28: so many a week booked without his approval; the rest wait for it. */
+  it("a limit a week: the owner sets it, the next visitor for that week is told it will be confirmed, and the owner sees how full it is", async () => {
+    const c = await company(stack, "WeekLimit");
+    const sql = stack.api.sql;
+    const slug = `weeklimit-${Date.now().toString(36)}`;
+    const hours = Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [d, [{ start: "09:00", end: "17:00" }]]));
+    await sql("insert into public.booking_pages (organization_id, slug, status, time_booking, opening_hours, slot_step_minutes) values ($1, $2, 'published', 'approve', $3::jsonb, 60)", [c.org, slug, JSON.stringify(hours)]);
+    await sql("update public.service_types set show_on_booking_page = true, booking_page_price = 'fixed' where organization_id = $1 and name = 'Standard clean'", [c.org]);
+    await sql("update public.memberships set takes_online_bookings = true where id = $1", [c.anna.membershipId]);
+    const [{ name: companyName }] = await sql<{ name: string }>("select name from public.organizations where id = $1", [c.org]);
+    const MON = [...Array(8).keys()].map((n) => dayOut(n + 6)).find((d) => new Date(`${d}T12:00:00Z`).getUTCDay() === 1)!;
+
+    const owner = await openAs(stack, c.owner);
+    const phone = await signedOut();
+    try {
+      // Only asked where visitors book straight away.
+      await visit(stack, owner.page, "/app/settings/online-booking");
+      expect(await owner.page.$("#instant_per_week")).toBeNull();
+      await choose(owner.page, "#time_booking", "instant");
+      await owner.page.waitForSelector("#instant_per_week", { visible: true });
+      await fill(owner.page, "#instant_per_week", "lots");
+      await click(owner.page, "Save hours and people");
+      await says(owner.page, "type a whole number up to 500");
+      await fill(owner.page, "#instant_per_week", "1");
+      await click(owner.page, "Save hours and people");
+      await says(owner.page, "Saved. The preview below uses these.");
+      // Still there after the save, and after coming back.
+      expect(await owner.page.$eval("#instant_per_week", (el) => (el as HTMLInputElement).value)).toBe("1");
+      await visit(stack, owner.page, `/app/settings/online-booking?from=${MON}`);
+      expect(await owner.page.$eval("#instant_per_week", (el) => (el as HTMLInputElement).value)).toBe("1");
+      expect(await owner.page.$eval("[data-testid='preview-weeks']", (el) => (el as HTMLElement).innerText)).toMatch(/: 0 of 1 booked online\./);
+
+      const book = async (time: string, who: string, button: string) => {
+        await visit(stack, phone.page, `/book/${slug}/time`);
+        await phone.page.waitForSelector(`[data-testid='open-days'] [data-day='${MON}']`, { visible: true });
+        const day = await phone.page.$eval(`[data-testid='open-days'] [data-day='${MON}']`, (el) => (el as HTMLElement).innerText);
+        await phone.page.click(`[data-testid='open-days'] [data-day='${MON}']`);
+        await click(phone.page, time);
+        await fill(phone.page, "#book-address", "12 Elm Street");
+        await fill(phone.page, "#book-name", who);
+        await fill(phone.page, "#book-email", `${who.toLowerCase().replace(/\W/g, ".")}@example.test`);
+        expect(await overflow(phone.page)).toBeLessThanOrEqual(1);
+        await click(phone.page, button);
+        return day;
+      };
+
+      expect(await book("9:00 AM", "First Visitor", "Book this clean")).not.toContain("We confirm this one");
+      await says(phone.page, /You.re booked\./);
+
+      const day = await book("1:00 PM", "Second Visitor", "Ask for this time");
+      expect(day).toContain("We confirm this one by email");
+      const held = await says(phone.page, `${companyName} is holding your time.`);
+      expect(held).toContain("It isn’t confirmed yet.");
+      const rows = await sql<{ status: string }>("select status::text as status from public.bookings where organization_id = $1 order by created_at", [c.org]);
+      expect(rows.map((r) => r.status)).toEqual(["confirmed", "pending"]);
+
+      await visit(stack, owner.page, `/app/settings/online-booking?from=${MON}`);
+      expect(await owner.page.$eval("[data-testid='preview-weeks']", (el) => (el as HTMLElement).innerText)).toContain("2 booked online, and your limit is 1. New ones wait for you to confirm.");
+      await expectNoCrash(owner);
+      expect(phone.errors).toEqual([]);
+    } finally {
+      await owner.close();
+      await phone.close();
+    }
+  });
 });
