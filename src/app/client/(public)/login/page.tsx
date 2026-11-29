@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getClientAuthState } from "@/lib/client-auth";
 import { ClientLoginForm } from "./login-form";
@@ -46,7 +45,11 @@ export default async function ClientLoginPage({
   const note = (link && LINK_NOTES[link]) || (authError ? LINK_NOTES.expired : null);
 
   return (
-    <ClientDoor title="See your cleans" lede="Your visits, your invoices, and a way to ask for a clean.">
+    <ClientDoor
+      title="See your cleans"
+      lede="Type your email and we’ll send you a button. Press it and you’re in. No password."
+      signIn
+    >
       <div className="space-y-4">
         {note && <DoorNote>{note}</DoorNote>}
         {/* Signed in as someone who isn't a client (staff, most often). The
@@ -60,12 +63,6 @@ export default async function ClientLoginPage({
         )}
         <ClientLoginForm next={next} />
       </div>
-      <p className="mt-8 border-t border-border pt-4 text-sm text-muted-foreground">
-        Work for the cleaning company?{" "}
-        <Link href="/login" className="font-medium text-foreground underline underline-offset-4">
-          Staff sign-in
-        </Link>
-      </p>
     </ClientDoor>
   );
 }

@@ -63,6 +63,7 @@ export function ClientResetForm() {
         <PasswordInput
           id="password"
           autoComplete="new-password"
+          className="h-12 rounded-2xl bg-card pl-4 shadow-xs"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           required
@@ -73,12 +74,13 @@ export function ClientResetForm() {
         <PasswordInput
           id="confirm"
           autoComplete="new-password"
+          className="h-12 rounded-2xl bg-card pl-4 shadow-xs"
           value={confirm}
           onChange={(e) => setConfirm(e.target.value)}
           required
         />
       </div>
-      <Button type="submit" className="w-full" disabled={pending}>
+      <Button type="submit" className="h-14 w-full rounded-full text-lg font-semibold shadow-sm" disabled={pending}>
         {pending ? "Saving…" : "Save and continue"}
       </Button>
     </form>

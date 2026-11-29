@@ -441,7 +441,10 @@ export function isClientEmailPaused(): boolean {
 
 export async function sendOrgEmail(
   organizationId: string,
-  args: Omit<SendEmailArgs, "from" | "fromName" | "replyTo" | "replyToName"> & { pauseExempt?: boolean },
+  args: Omit<SendEmailArgs, "from" | "fromName" | "replyTo" | "replyToName"> & {
+    pauseExempt?: boolean;
+    quietExempt?: boolean;
+  },
 ): Promise<boolean> {
   const r = await sendOrgEmailDetailed(organizationId, args);
   return r.ok;
@@ -645,6 +648,14 @@ export async function sendOrgEmailDetailed(
      * when INVOICE_EMAILS_UNPAUSED=true in the environment.
      */
     pauseExempt?: boolean;
+    /**
+     * Sent even when the company is in quiet mode. For one kind of message
+     * only: a way to sign in that the recipient asked for a moment ago, with
+     * their own press of a button (lib/client-sign-in.ts). It is theirs, not
+     * the company's, as a password reset is. Holding it back told a person to
+     * check their email for a message that was never coming (2026-11-28).
+     */
+    quietExempt?: boolean;
   },
 ): Promise<SendEmailResult> {
   if (isClientEmailPaused() && !args.pauseExempt) {
@@ -654,10 +665,11 @@ export async function sendOrgEmailDetailed(
     return { ok: false, reason: "Client-facing emails are paused at the platform level (CLIENT_EMAILS_PAUSED=true)." };
   }
 
-  // Before the cap, so a send that never happens is never counted. No
-  // exemption, not even pauseExempt: quiet means nothing leaves.
+  // Before the cap, so a send that never happens is never counted. Nothing a
+  // company sends is exempt, not even pauseExempt: quiet means nothing
+  // leaves. quietExempt is a sign-in link its own reader just asked for.
   const { isOrgQuiet, QUIET_MODE_REASON } = await import("@/lib/quiet-mode");
-  if (await isOrgQuiet(organizationId)) {
+  if (!args.quietExempt && (await isOrgQuiet(organizationId))) {
     console.log(`[email] org ${organizationId} is in quiet mode — skipping "${args.subject}"`);
     return { ok: false, reason: QUIET_MODE_REASON };
   }
@@ -666,8 +678,8 @@ export async function sendOrgEmailDetailed(
   if (!cap.ok) return { ok: false, reason: cap.reason };
 
   const sender = await getOrgSender(organizationId);
-  // Strip the internal pauseExempt flag — it's not part of SendEmailArgs.
-  const { pauseExempt: _exempt, ...emailArgs } = args;
+  // Strip the internal flags — they're not part of SendEmailArgs.
+  const { pauseExempt: _exempt, quietExempt: _quietExempt, ...emailArgs } = args;
   // When the owner's contact address was kept out of Reply-To for being
   // freemail, say so in the message so the client isn't left replying into
   // noreply@ and wondering why nobody answers.

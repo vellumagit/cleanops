@@ -76,7 +76,7 @@ export function PortalInviteCard({
               {portalAcceptedAt
                 ? new Date(portalAcceptedAt).toLocaleDateString()
                 : "—"}
-              . They sign in at sollos3.com/client/login with {clientEmail ?? "their email"}.
+              . They sign in at sollos3.com/clients with {clientEmail ?? "their email"}.
             </p>
           </div>
         </div>
@@ -117,7 +117,7 @@ export function PortalInviteCard({
           <p className="mb-3 text-xs text-muted-foreground">
             This client can already see their upcoming visits, past visits
             and invoices, and ask for a visit: they go to
-            sollos3.com/client/login and type the email above. Inviting just
+            sollos3.com/clients and type the email above. Inviting just
             sends them the link, and shows it to you to copy. There is no
             password for them to set up.
           </p>

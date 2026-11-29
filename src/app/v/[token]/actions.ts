@@ -5,6 +5,8 @@ import { enterFailClosed } from "@/lib/supabase/query-guard";
 import { visitByToken } from "@/lib/visit-link";
 import { askToMoveVisit, leaveVisitNote, skipVisit, type ClientJobActionState } from "@/lib/client-visit-requests";
 import { moveVisit, visitOpenTimes } from "@/lib/visit-move";
+import { emailClientIn } from "@/lib/email-me-in";
+import type { EmailMeInState } from "@/components/email-me-in";
 import type { PublicDay } from "@/lib/online-booking";
 
 /**
@@ -39,6 +41,13 @@ export async function visitCancelAction(_prev: ClientJobActionState, formData: F
   const found = await linked(formData);
   if ("error" in found) return { error: found.error };
   return skipVisit(found.client, found.visit, String(formData.get("reason") ?? ""));
+}
+
+/** "See all my cleans": the sign-in link, to the email on their record. */
+export async function visitEmailMeInAction(_prev: EmailMeInState, formData: FormData): Promise<EmailMeInState> {
+  const found = await linked(formData);
+  if ("error" in found) return { error: found.error };
+  return emailClientIn(found.client.id);
 }
 
 export type VisitTimesState = { days: PublicDay[]; nextFrom: string | null; error?: string };

@@ -132,6 +132,14 @@ const nextConfig: NextConfig = {
       bodySizeLimit: "25mb",
     },
   },
+  // What a cleaning client types, or is told over the phone. All of them
+  // are the client sign-in; /clients is the one we say. Temporary, so none
+  // of these names is spent for good in anyone's browser.
+  async redirects() {
+    return ["clients", "my", "my-cleans", "mycleans", "portal", "client-portal", "client-login", "customer", "customers"].map(
+      (name) => ({ source: `/${name}`, destination: "/client/login", permanent: false }),
+    );
+  },
   async headers() {
     return [
       {

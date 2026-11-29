@@ -8,6 +8,9 @@ import { clientBookingActions } from "@/lib/client-job-requests";
 import { brandButtonColors } from "@/lib/readable-on";
 import { visitByToken } from "@/lib/visit-link";
 import { visitMoveState } from "@/lib/visit-move";
+import { EmailMeIn } from "@/components/email-me-in";
+import { getClientAuthState } from "@/lib/client-auth";
+import { visitEmailMeInAction } from "./actions";
 import { VisitActions } from "./visit-actions";
 
 export const metadata = { title: "Your clean", robots: { index: false, follow: false } };
@@ -55,7 +58,7 @@ export default async function VisitPage({ params }: { params: Promise<{ token: s
   }
 
   const admin = createSupabaseAdminClient();
-  const [tz, orgRes, crewRes] = await Promise.all([
+  const [tz, orgRes, crewRes, viewer] = await Promise.all([
     getOrgTimezone(visit.organization_id),
     admin
       .from("organizations")
@@ -71,6 +74,7 @@ export default async function VisitPage({ params }: { params: Promise<{ token: s
       .eq("booking_id", visit.id) as unknown as Promise<{
       data: Array<{ membership: { id: string; display_name: string | null; profile: { full_name: string | null } | null } | null }> | null;
     }>,
+    getClientAuthState(),
   ]);
   const org = orgRes.data;
   const companyName = org?.name ?? "your cleaning company";
@@ -159,11 +163,11 @@ export default async function VisitPage({ params }: { params: Promise<{ token: s
             .
           </p>
         ) : null}
-        <p>
-          <Link href="/client/login" className="font-medium underline underline-offset-4">
-            See all my cleans and invoices
-          </Link>
-        </p>
+        {/* The office, opening its client's link, sees no button: pressing
+            it would email the client a way in they never asked for. */}
+        {viewer.status !== "not-a-client" && (
+          <EmailMeIn action={visitEmailMeInAction} token={token} signedIn={viewer.status === "ok"} />
+        )}
       </div>
     </Frame>
   );

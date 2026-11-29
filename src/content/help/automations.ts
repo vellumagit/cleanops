@@ -35,7 +35,7 @@ The master switch stops automations, not alerts about today's work. Someone who 
 
 ### Quiet mode
 
-Below the master switch, **Quiet mode** stops everything the account would send: emails, texts and phone alerts, to clients and to your team, including the ones you send by hand. It's meant for a demo or test account between uses. Visits, invoices and the bell inside the app carry on as usual, so turning it off leaves nothing to catch up on. While it's on, a blue bar across the top of every page says so.
+Below the master switch, **Quiet mode** stops everything the account would send: emails, texts and phone alerts, to clients and to your team, including the ones you send by hand. The one thing that still goes is a sign-in link a client asks for themselves. It's meant for a demo or test account between uses. Visits, invoices and the bell inside the app carry on as usual, so turning it off leaves nothing to catch up on. While it's on, a blue bar across the top of every page says so.
 
 Don't turn it on for a business you run: nobody would be told anything, not even that someone hasn't shown up.
 

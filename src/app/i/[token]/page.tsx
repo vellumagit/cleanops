@@ -20,6 +20,9 @@ import {
 import { parseTippingSettings, tipPresetAmounts } from "@/lib/tip-split";
 import { resolveInvoiceTipRecipients } from "@/lib/invoice-tip-recipients";
 import { TipPicker } from "./tip-picker";
+import { EmailMeIn } from "@/components/email-me-in";
+import { getClientAuthState } from "@/lib/client-auth";
+import { invoiceEmailMeInAction } from "./sign-in-actions";
 
 export const metadata: Metadata = {
   title: "Invoice",
@@ -82,6 +85,7 @@ export default async function PublicInvoicePage({
     .maybeSingle();
 
   if (!invoice) notFound();
+  const viewer = await getClientAuthState();
 
   // Fetch columns not yet in the generated Supabase types separately.
   const { data: taxData } = (await admin
@@ -658,6 +662,18 @@ export default async function PublicInvoicePage({
           {/* close p-6 sm:p-8 inner wrapper */}
         </div>
         {/* close sollos-card */}
+
+        {/* Their way to everything else, from the message they already have.
+            Not for the office: pressing it emails the client a way in they
+            never asked for. */}
+        {invoice.status !== "draft" && invoice.client?.email && viewer.status !== "not-a-client" && (
+          <EmailMeIn
+            action={invoiceEmailMeInAction}
+            token={token}
+            signedIn={viewer.status === "ok"}
+            className="mt-6 print:hidden"
+          />
+        )}
 
         <p className="mt-6 text-center text-[11px] text-muted-foreground">
           {orgContact.contact_email || orgContact.contact_phone

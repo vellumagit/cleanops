@@ -6,10 +6,25 @@ import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { friendlyAuthError } from "@/lib/auth-errors";
+import { MailOpen } from "lucide-react";
 import { DoorButton, DoorNote } from "../door";
 import { requestClientSignInAction, type SignInLinkState } from "./actions";
 
 const empty: SignInLinkState = {};
+
+const field = "h-14 rounded-2xl bg-card px-4 text-lg shadow-xs";
+const quietButton =
+  "flex min-h-12 w-full items-center justify-center rounded-full border border-border bg-card px-4 text-base font-semibold transition-colors hover:bg-muted disabled:opacity-60";
+
+/** Where this address's mail lives on the web, when we can tell. One less thing to find. */
+function inboxFor(email: string): { name: string; href: string } | null {
+  const domain = email.split("@")[1]?.toLowerCase() ?? "";
+  if (domain === "gmail.com" || domain === "googlemail.com") return { name: "Gmail", href: "https://mail.google.com/" };
+  if (/^(outlook|hotmail|live|msn)\./.test(domain)) return { name: "Outlook", href: "https://outlook.live.com/mail/" };
+  if (/^(yahoo|ymail|rocketmail)\./.test(domain)) return { name: "Yahoo Mail", href: "https://mail.yahoo.com/" };
+  if (/^(icloud|me|mac)\.com$/.test(domain)) return { name: "iCloud Mail", href: "https://www.icloud.com/mail" };
+  return null;
+}
 
 /**
  * Client sign-in: an email address and one button.
@@ -74,25 +89,51 @@ export function ClientLoginForm({ next }: { next?: string | null }) {
   }
 
   if (state.sentTo && state.sentTo !== dismissedFor) {
+    const inbox = inboxFor(state.sentTo);
     return (
-      <div className="space-y-4">
-        <DoorNote tone="green">
-          <p className="text-lg font-semibold">Check your email.</p>
-          <p className="mt-1">
+      <div data-sent className="space-y-5">
+        <div className="rounded-3xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-950 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-100">
+          <MailOpen className="h-7 w-7 text-emerald-600 dark:text-emerald-400" aria-hidden />
+          <p className="mt-3 text-xl font-bold tracking-tight">Check your email.</p>
+          <p className="mt-1.5 text-base leading-relaxed">
             If <span className="font-semibold [overflow-wrap:anywhere]">{state.sentTo}</span> is the address your
             cleaner has for you, a message is on its way. Open it and press <strong>Open my cleans</strong>.
           </p>
-        </DoorNote>
-        <p className="text-sm text-muted-foreground">
-          It can take a minute. Look in your junk or spam folder too. The button in it works for one hour.
-        </p>
-        <button
-          type="button"
-          className="text-base font-medium underline underline-offset-4"
-          onClick={() => setDismissedFor(state.sentTo ?? null)}
-        >
-          Use a different email
-        </button>
+        </div>
+        {inbox && (
+          <a
+            href={inbox.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex min-h-14 w-full items-center justify-center rounded-full bg-primary px-6 text-lg font-semibold text-primary-foreground shadow-sm transition-all hover:bg-primary/90 active:scale-[0.99]"
+          >
+            Open {inbox.name}
+          </a>
+        )}
+        <div>
+          <p className="text-base font-semibold">Nothing after a couple of minutes?</p>
+          <ul className="mt-2 list-disc space-y-1.5 pl-5 text-base text-muted-foreground">
+            <li>Look in your junk or spam folder.</li>
+            <li>Is it the same email your cleaner sends your bills to? If not, use that one.</li>
+            <li>Still nothing? Call your cleaner and ask which email they have for you.</li>
+          </ul>
+        </div>
+        {state.error && (
+          <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-base text-destructive">
+            {state.error}
+          </p>
+        )}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <form action={sendLink}>
+            <input type="hidden" name="email" value={state.sentTo} />
+            <button type="submit" disabled={sending} className={quietButton}>
+              {sending ? "Sending…" : "Send it again"}
+            </button>
+          </form>
+          <button type="button" className={quietButton} onClick={() => setDismissedFor(state.sentTo ?? null)}>
+            Use a different email
+          </button>
+        </div>
       </div>
     );
   }
@@ -108,13 +149,13 @@ export function ClientLoginForm({ next }: { next?: string | null }) {
         {resetSent && (
           <DoorNote tone="green">If that address has a password, a message to set a new one is on its way.</DoorNote>
         )}
-        <label className="block space-y-1.5">
-          <span className="text-base font-medium">Your email</span>
-          <Input id="email" type="email" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} required className="h-12 text-base" />
+        <label className="block">
+          <span className="mb-2 block text-base font-semibold">Your email</span>
+          <Input id="email" type="email" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} required className={field} />
         </label>
-        <label className="block space-y-1.5">
-          <span className="text-base font-medium">Password</span>
-          <PasswordInput id="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required className="h-12 text-base" />
+        <label className="block">
+          <span className="mb-2 block text-base font-semibold">Password</span>
+          <PasswordInput id="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required className={field} />
         </label>
         <DoorButton disabled={pending}>{pending ? "Signing in…" : "Sign in"}</DoorButton>
         <div className="flex flex-col items-start gap-3 pt-1 text-base">
@@ -141,8 +182,8 @@ export function ClientLoginForm({ next }: { next?: string | null }) {
           {state.error}
         </div>
       )}
-      <label className="block space-y-1.5">
-        <span className="text-base font-medium">Your email</span>
+      <label className="block">
+        <span className="mb-2 block text-base font-semibold">Your email</span>
         <Input
           id="email"
           name="email"
@@ -153,21 +194,22 @@ export function ClientLoginForm({ next }: { next?: string | null }) {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           required
-          className="h-12 text-base"
+          className={field}
         />
       </label>
       <DoorButton disabled={sending}>{sending ? "Sending…" : "Email me a link"}</DoorButton>
-      <p className="text-sm text-muted-foreground">
-        Use the email your cleaner has for you. We send you a button; press it and you&rsquo;re in. There is no
-        password to remember.
+      <p className="text-center text-base text-muted-foreground">
+        Use the email your cleaner sends your bills to.
       </p>
-      <button
-        type="button"
-        className="text-sm text-muted-foreground underline underline-offset-4"
-        onClick={() => setWithPassword(true)}
-      >
-        I have a password
-      </button>
+      <p className="pt-2 text-center">
+        <button
+          type="button"
+          className="min-h-10 px-3 text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
+          onClick={() => setWithPassword(true)}
+        >
+          I have a password
+        </button>
+      </p>
     </form>
   );
 }

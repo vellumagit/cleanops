@@ -66,13 +66,14 @@ export function ForgotPasswordForm() {
           required
           defaultValue={state.email ?? ""}
           aria-invalid={Boolean(state.errors?.email)}
+          className="h-12 rounded-2xl bg-card px-4 shadow-xs"
         />
         {state.errors?.email && (
           <p className="text-xs text-destructive">{state.errors.email}</p>
         )}
       </div>
 
-      <Button type="submit" size="lg" disabled={pending} className="w-full">
+      <Button type="submit" size="lg" disabled={pending} className="h-13 w-full rounded-full text-base font-semibold shadow-sm">
         {pending ? "Sending…" : "Send reset link"}
       </Button>
     </form>

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { ClientPreview, SignInShell } from "@/components/sign-in-shell";
 
 /**
  * The frame for the pages a client sees before they are in: sign-in, the
@@ -7,15 +8,27 @@ import type { ReactNode } from "react";
  * may not use a computer much (docs/online-booking-roadmap.md, "Rules for
  * the screens").
  */
-export function ClientDoor({ title, lede, children }: { title: string; lede?: ReactNode; children: ReactNode }) {
+export function ClientDoor({
+  title,
+  lede,
+  signIn = false,
+  children,
+}: {
+  title: string;
+  lede?: ReactNode;
+  /** The sign-in page itself: the client/team switch, and a look inside. */
+  signIn?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <div className="flex min-h-[100dvh] items-center justify-center bg-muted/30 px-4 py-8">
-      <div className="w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8">
-        <h1 className="text-balance text-2xl font-bold tracking-tight">{title}</h1>
-        {lede && <p className="mt-2 text-base text-muted-foreground">{lede}</p>}
-        <div className="mt-6">{children}</div>
-      </div>
-    </div>
+    <SignInShell
+      here={signIn ? "client" : undefined}
+      title={title}
+      lede={lede}
+      aside={signIn ? <ClientPreview /> : undefined}
+    >
+      {children}
+    </SignInShell>
   );
 }
 
@@ -25,7 +38,7 @@ export function DoorButton({ children, disabled }: { children: ReactNode; disabl
     <button
       type="submit"
       disabled={disabled}
-      className="flex min-h-14 w-full items-center justify-center rounded-xl bg-primary px-5 text-lg font-semibold text-primary-foreground transition-all hover:bg-primary/90 active:scale-[0.99] disabled:opacity-60"
+      className="flex min-h-14 w-full items-center justify-center rounded-full bg-primary px-6 text-lg font-semibold text-primary-foreground shadow-sm transition-all hover:bg-primary/90 active:scale-[0.99] disabled:opacity-60"
     >
       {children}
     </button>

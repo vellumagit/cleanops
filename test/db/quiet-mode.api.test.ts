@@ -151,6 +151,30 @@ describe.skipIf(!hasPostgrest)("quiet mode", { timeout: 120_000 }, () => {
     expect(await isOrgQuiet("00000000-0000-0000-0000-000000000000")).toBe(false);
   });
 
+  // Brian, 2026-11-28: typed his own email on the client sign-in page, was
+  // told to check it, and nothing came. The demo company was in quiet mode.
+  it("the one message that still goes: a sign-in link its reader asked for themselves", async () => {
+    const quiet = await company(true);
+    const email = await vi.importActual<typeof import("@/lib/email")>("@/lib/email");
+    const { QUIET_MODE_REASON } = await import("@/lib/quiet-mode");
+    const mail = { to: "client@example.test", subject: "Your link", html: "<p>Hi</p>", pauseExempt: true };
+    const counted = async () =>
+      (
+        await api.sql<{ n: number }>(
+          "select coalesce(sum(sent), 0)::int as n from public.org_email_counters where organization_id = $1",
+          [quiet.org],
+        )
+      )[0].n;
+
+    expect(await email.sendOrgEmailDetailed(quiet.org, mail)).toEqual({ ok: false, reason: QUIET_MODE_REASON });
+    expect(await counted()).toBe(0);
+    // Past the switch: whatever stops it here (no mail provider in a test) is
+    // not quiet mode, and it counted as a send.
+    const sent = await email.sendOrgEmailDetailed(quiet.org, { ...mail, quietExempt: true });
+    expect(sent.ok ? "" : sent.reason).not.toBe(QUIET_MODE_REASON);
+    expect(await counted()).toBe(1);
+  });
+
   it("the owner turns it on and off from Settings; a manager can't; the page and the banner say so", async () => {
     const c = await company(false);
     const { setQuietModeAction } = await import("@/app/app/settings/automations/actions");

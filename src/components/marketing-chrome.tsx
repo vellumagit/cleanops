@@ -28,10 +28,22 @@ const NAV_LINKS = [
  */
 export function MarketingHeader() {
   return (
+    <>
+    {/* On a phone the header has no room for two sign-ins, and a phone is
+        what a cleaning client has in their hand. So they get a whole bar. */}
+    <Link
+      href="/client/login"
+      // Above the dotted background most of these pages lay over themselves,
+      // which otherwise takes the press.
+      className="relative z-40 flex min-h-11 items-center justify-center gap-1.5 bg-zinc-900 px-4 text-sm text-white sm:hidden"
+    >
+      Here about your cleaning? <span className="font-semibold underline underline-offset-4">Client sign-in</span>
+      <ArrowRight className="h-4 w-4 shrink-0" aria-hidden />
+    </Link>
     <header className="sticky top-0 z-40 w-full border-b border-zinc-200/70 bg-white/80 backdrop-blur-md supports-[backdrop-filter]:bg-white/70">
       <div className="relative mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
         <SollosMark />
-        <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
+        <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
           {NAV_LINKS.map((l) => (
             <Link
               key={l.href}
@@ -43,11 +55,19 @@ export function MarketingHeader() {
           ))}
         </nav>
         <div className="flex items-center gap-1">
+          {/* Two sign-ins, named for who they are for. One "Sign in" meant
+              the cleaning company's staff, and clients used it too. */}
+          <Link
+            href="/client/login"
+            className="mr-1 hidden rounded-full border border-zinc-300 px-3.5 py-1.5 text-sm font-medium text-zinc-900 transition-colors hover:border-zinc-400 hover:bg-zinc-100 sm:inline-flex"
+          >
+            Client sign-in
+          </Link>
           <Link
             href="/login"
-            className="hidden rounded-full px-3 py-1.5 text-sm text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900 sm:inline-flex"
+            className="mr-1 hidden rounded-full px-3 py-1.5 text-sm text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900 sm:inline-flex"
           >
-            Sign in
+            Team sign-in
           </Link>
           <Link
             href="/signup"
@@ -57,7 +77,11 @@ export function MarketingHeader() {
           </Link>
           <MobileMenu>
             <nav aria-label="Main" className="flex flex-col">
-              {[...NAV_LINKS, { href: "/login", label: "Sign in" }].map((l) => (
+              {[
+                ...NAV_LINKS,
+                { href: "/client/login", label: "Client sign-in" },
+                { href: "/login", label: "Team sign-in" },
+              ].map((l) => (
                 <Link
                   key={l.href}
                   href={l.href}
@@ -71,6 +95,7 @@ export function MarketingHeader() {
         </div>
       </div>
     </header>
+    </>
   );
 }
 
@@ -110,7 +135,7 @@ export function MarketingFooter() {
             <FooterLink href="/help">Help guides</FooterLink>
             <FooterLink href="/blog">Blog</FooterLink>
             <FooterLink href="/signup">Start free trial</FooterLink>
-            <FooterLink href="/login">Sign in</FooterLink>
+            <FooterLink href="/login">Team sign-in</FooterLink>
             <FooterLink href="/client/login">Client sign-in</FooterLink>
           </FooterColumn>
 

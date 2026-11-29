@@ -74,6 +74,7 @@ export function ResetPasswordForm() {
           id="password"
           name="password"
           autoComplete="new-password"
+          className="h-12 rounded-2xl bg-card pl-4 shadow-xs"
           required
           minLength={8}
           aria-invalid={Boolean(state.errors?.password)}
@@ -89,6 +90,7 @@ export function ResetPasswordForm() {
           id="confirm_password"
           name="confirm_password"
           autoComplete="new-password"
+          className="h-12 rounded-2xl bg-card pl-4 shadow-xs"
           required
           minLength={8}
           aria-invalid={Boolean(state.errors?.confirm_password)}
@@ -100,7 +102,7 @@ export function ResetPasswordForm() {
         )}
       </div>
 
-      <Button type="submit" size="lg" disabled={pending} className="w-full">
+      <Button type="submit" size="lg" disabled={pending} className="h-13 w-full rounded-full text-base font-semibold shadow-sm">
         {pending ? "Updating…" : "Update password"}
       </Button>
     </form>

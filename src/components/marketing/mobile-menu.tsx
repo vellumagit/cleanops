@@ -12,7 +12,7 @@ import { Menu, X } from "lucide-react";
 export function MobileMenu({ children }: { children: React.ReactNode }) {
   const ref = useRef<HTMLDetailsElement>(null);
   return (
-    <details ref={ref} className="group md:hidden">
+    <details ref={ref} className="group lg:hidden">
       <summary
         className="flex h-9 w-9 cursor-pointer list-none items-center justify-center rounded-full text-zinc-700 hover:bg-zinc-100 [&::-webkit-details-marker]:hidden"
         aria-label="Menu"

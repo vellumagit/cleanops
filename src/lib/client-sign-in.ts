@@ -3,6 +3,7 @@ import "server-only";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { sendOrgEmail } from "@/lib/email";
 import { getOrgName } from "@/lib/org-name";
+import { checkEmailRateLimit } from "@/lib/rate-limit-helpers";
 import { ensureLogin, mintSignInToken, openSession, scramblePassword } from "@/lib/client-sign-in-session";
 
 /**
@@ -87,34 +88,76 @@ Didn't ask for this? You can ignore it. Nobody can get in without this email.`,
 }
 
 /**
- * Send the sign-in link, if this email is on anyone's books. Says nothing
- * about whether it was: the caller shows the same "check your email" either
- * way, so the page can't be used to find out who a company's clients are.
+ * Send the sign-in link, if this email is on anyone's books. Returns whether
+ * a message really went out. The sign-in page must not pass that on: it
+ * shows the same "check your email" either way, so it can't be used to find
+ * out who a company's clients are. A page that was opened with a client's
+ * own link (a visit, an invoice) may, and does.
  */
-export async function sendClientSignInLink(emailTyped: string): Promise<void> {
+export async function sendClientSignInLink(emailTyped: string): Promise<boolean> {
   const email = emailTyped.trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) return;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) return false;
 
   const admin = createSupabaseAdminClient();
   const rows = await clientsWithEmail(admin, email);
-  if (rows.length === 0) return;
+  if (rows.length === 0) return false;
   // The record this login already opens, if there is one; otherwise the
   // oldest. The email is from that company.
   const client = rows.find((r) => r.profile_id) ?? rows[0];
 
   const login = await ensureLogin(admin, email, client.name);
-  if (!login.ok) return;
+  if (!login.ok) return false;
   const token = await mintSignInToken(admin, email);
-  if (!token) return;
+  if (!token) return false;
 
   const mail = signInEmail({
     name: client.name,
     companyName: await getOrgName(client.organization_id),
     link: `${siteUrl()}/client/enter?t=${encodeURIComponent(token)}`,
   });
-  // Asked for by the person themselves, so the platform's "pause client
-  // emails" switch doesn't hold it back.
-  await sendOrgEmail(client.organization_id, { to: email, toName: client.name, pauseExempt: true, ...mail });
+  // Asked for by the person themselves, so neither the platform's "pause
+  // client emails" switch nor the company's quiet mode holds it back.
+  const sent = await sendOrgEmail(client.organization_id, {
+    to: email,
+    toName: client.name,
+    pauseExempt: true,
+    quietExempt: true,
+    ...mail,
+  });
+  // Nobody on the page may be told, so it has to be said here.
+  if (!sent) console.error(`[client-sign-in] the link for client ${client.id} could not be sent`);
+  return sent;
+}
+
+/** "br•••@gmail.com": enough to know which inbox to open, not the address. */
+export function maskEmail(email: string): string {
+  const [name, domain] = email.trim().toLowerCase().split("@");
+  if (!name || !domain) return "the email we have for you";
+  return `${name.slice(0, name.length > 3 ? 2 : 1)}•••@${domain}`;
+}
+
+export type SendToClientResult = { sentTo: string } | { error: "no-email" | "wait" | "failed" };
+
+/**
+ * "See all my cleans", pressed on a page that was opened with a client's own
+ * link (a visit, an invoice). They type nothing: the sign-in link goes to
+ * the email on their record. Holding the page's link never signs anyone in,
+ * because links get forwarded; being able to read that inbox does.
+ */
+export async function sendClientSignInLinkTo(clientId: string): Promise<SendToClientResult> {
+  const { data, error } = (await createSupabaseAdminClient()
+    .from("clients")
+    .select("email")
+    .eq("id", clientId)
+    .is("archived_at", null)
+    .maybeSingle()) as unknown as { data: { email: string | null } | null; error: { message: string } | null };
+  if (error) throw new Error(error.message);
+  const email = data?.email?.trim().toLowerCase();
+  if (!email) return { error: "no-email" };
+  // The same count as the sign-in page's own button: one inbox, one limit.
+  const limit = await checkEmailRateLimit("client-sign-in", email, 4, 15 * 60_000);
+  if (!limit.allowed) return { error: "wait" };
+  return (await sendClientSignInLink(email)) ? { sentTo: maskEmail(email) } : { error: "failed" };
 }
 
 export type SignInResult = { ok: true } | { ok: false; reason: "expired" | "no-client" };

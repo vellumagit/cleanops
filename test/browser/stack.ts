@@ -166,7 +166,9 @@ export async function settled(page: Page): Promise<void> {
       if (document.readyState !== "complete") return false;
       const splash = document.querySelector(".sollos-loader") as HTMLElement | null;
       if (splash && splash.offsetParent !== null) return false;
-      const probe = document.querySelector("main button, main a, main input, main select, button, a");
+      // Not a hidden input: a form posting to a server action is sent with one
+      // that React never attaches to.
+      const probe = document.querySelector("main button, main a, main input:not([type='hidden']), main select, button, a");
       if (!probe) return false;
       return Object.keys(probe).some((k) => k.startsWith("__reactProps$") || k.startsWith("__reactFiber$"));
     },

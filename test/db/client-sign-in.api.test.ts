@@ -15,10 +15,10 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { hasPostgrest, startApi, type Api } from "./api";
-import { addClient, addMember, addOrg, type Member } from "./harness";
+import { addBooking, addClient, addMember, addOrg, type Member } from "./harness";
 import { request, settle } from "./next-stubs";
 
-type Sent = { to: string; subject: string; text?: string; html?: string };
+type Sent = { to: string; subject: string; text?: string; html?: string; pauseExempt?: boolean; quietExempt?: boolean };
 const world = vi.hoisted(() => ({
   email: [] as Sent[],
   api: null as unknown as { sql: <T>(text: string, params?: unknown[]) => Promise<T[]>; sessionCookies: (id: string, email?: string) => Array<{ name: string; value: string }> },
@@ -79,6 +79,8 @@ let login: typeof import("@/app/client/(public)/login/actions");
 let enter: typeof import("@/app/client/(public)/enter/actions");
 let portal: typeof import("@/app/app/clients/portal-actions");
 let auth: typeof import("@/lib/client-auth");
+let visitPage: typeof import("@/app/v/[token]/actions");
+let invoicePage: typeof import("@/app/i/[token]/sign-in-actions");
 
 beforeAll(async () => {
   if (!hasPostgrest) return;
@@ -92,6 +94,8 @@ beforeAll(async () => {
   enter = await import("@/app/client/(public)/enter/actions");
   portal = await import("@/app/app/clients/portal-actions");
   auth = await import("@/lib/client-auth");
+  visitPage = await import("@/app/v/[token]/actions");
+  invoicePage = await import("@/app/i/[token]/sign-in-actions");
 }, 240_000);
 
 afterAll(async () => {
@@ -170,6 +174,8 @@ describe.skipIf(!hasPostgrest)("a client on the books signs in with their email"
     expect(await ask(`  ${email.toUpperCase()} `), api.log()).toEqual({ sentTo: email });
     const { mail, token } = linkFor(email);
     expect(mail?.subject).toBe(`Your link to ${c.name}`);
+    // They asked for it: no switch the company has holds it back.
+    expect(mail).toMatchObject({ pauseExempt: true, quietExempt: true });
     expect(mail?.text).toContain("Hi Dana,");
     expect(mail?.html).toContain("Open my cleans");
     expect(mail?.text).not.toMatch(/password/i);
@@ -303,6 +309,105 @@ describe.skipIf(!hasPostgrest)("whose record a pressed link opens", { timeout: 1
       expect(await press(t), t.slice(0, 20)).toBe("/client/login?link=expired");
     }
     expect(await profileOf(client)).toBeNull();
+  });
+});
+
+/**
+ * "See all my cleans", on a page the client opened from a message they were
+ * sent (2026-11-28). Nobody types an address to find their cleaner's
+ * software: they press a button on the bill or the visit in front of them.
+ */
+describe.skipIf(!hasPostgrest)("one press, from a visit or an invoice they were sent", { timeout: 120_000 }, () => {
+  let t = 0;
+  const visitToken = async (c: Co, client: string, at = new Date(Date.now() + 3 * 86_400_000)) => {
+    const id = await addBooking(api.sql, c.org, client, { scheduledAt: at.toISOString() });
+    const token = `visit-token-${Date.now()}-${++t}-abcdef`;
+    await api.sql("update public.bookings set manage_token = $2 where id = $1", [id, token]);
+    return token;
+  };
+  const invoiceToken = async (c: Co, client: string, status = "sent") => {
+    const token = `invoice-token-${Date.now()}-${++t}`;
+    await api.sql(
+      "insert into public.invoices (organization_id, client_id, status, amount_cents, public_token) values ($1, $2, $3::public.invoice_status, 14000, $4)",
+      [c.org, client, status, token],
+    );
+    return token;
+  };
+  const pressOn = async (page: "visit" | "invoice", token: string) => {
+    request.cookies = [];
+    try {
+      return page === "visit"
+        ? await visitPage.visitEmailMeInAction({}, form({ token }))
+        : await invoicePage.invoiceEmailMeInAction({}, form({ token }));
+    } finally {
+      await settle();
+    }
+  };
+
+  it("sends the sign-in link to the email on their record and shows only enough of it to know which inbox", async () => {
+    const c = await company();
+    const email = address("marianne");
+    const client = await onTheBooks(c, "Marianne Oakes", email);
+    for (const [page, token] of [
+      ["visit", await visitToken(c, client)],
+      ["invoice", await invoiceToken(c, client)],
+    ] as const) {
+      world.email.length = 0;
+      expect(await pressOn(page, token), `${page} ${api.log()}`).toEqual({ sentTo: "ma\u2022\u2022\u2022@example.test" });
+      expect(world.email.map((m) => m.to)).toEqual([email]);
+      expect(world.email[0]).toMatchObject({ subject: `Your link to ${c.name}`, quietExempt: true });
+      // Holding the page's link opens nothing: links get forwarded.
+      expect(await profileOf(client)).toBeNull();
+      expect((await auth.getClientAuthState()).status).toBe("anonymous");
+    }
+    // Being able to read that inbox does.
+    expect(await press(linkFor(email).token!)).toBe("/client");
+    expect(await profileOf(client)).toBe(await loginFor(email));
+  });
+
+  it("a link that isn't theirs any more, or never was, sends nothing", async () => {
+    const c = await company();
+    const client = await onTheBooks(c, "Careful Client", address("careful"));
+    const draft = await invoiceToken(c, client, "draft");
+    const expired = await invoiceToken(c, client);
+    await api.sql("update public.invoices set public_token_expires_at = now() - interval '1 day' where public_token = $1", [expired]);
+    const oldVisit = await visitToken(c, client, new Date(Date.now() - 30 * 86_400_000));
+    for (const [page, token] of [
+      ["invoice", draft],
+      ["invoice", expired],
+      ["invoice", "no-such-invoice-token"],
+      ["invoice", ""],
+      ["visit", oldVisit],
+      ["visit", "no-such-visit-token-000000"],
+    ] as const) {
+      expect((await pressOn(page, token)).error, `${page} ${token}`).toMatch(/stopped working/);
+    }
+
+    // Archiving is the lock on a client's access, from here too.
+    const visit = await visitToken(c, client);
+    const invoice = await invoiceToken(c, client);
+    await api.sql("update public.clients set archived_at = now() where id = $1", [client]);
+    expect((await pressOn("visit", visit)).error).toBeTruthy();
+    expect((await pressOn("invoice", invoice)).error).toBeTruthy();
+    expect(world.email).toEqual([]);
+  });
+
+  it("no email on file says so, and pressing over and over is stopped with the sign-in page's own count", async () => {
+    const c = await company();
+    const none = await onTheBooks(c, "No Email", null);
+    expect((await pressOn("invoice", await invoiceToken(c, none))).error).toMatch(/no email on file/);
+
+    const email = address("presser");
+    const client = await onTheBooks(c, "Presser", email);
+    const visit = await visitToken(c, client);
+    const invoice = await invoiceToken(c, client);
+    // Two here, one there, one on the sign-in page: one inbox, one limit.
+    expect((await pressOn("visit", visit)).sentTo).toBeTruthy();
+    expect((await pressOn("invoice", invoice)).sentTo).toBeTruthy();
+    expect((await pressOn("invoice", invoice)).sentTo).toBeTruthy();
+    expect((await ask(email)).sentTo).toBe(email);
+    expect((await pressOn("visit", visit)).error).toMatch(/sent a few already/);
+    expect(world.email.filter((m) => m.to === email)).toHaveLength(4);
   });
 });
 

@@ -26,7 +26,7 @@ export function LoginForm({ next }: { next: string }) {
         </div>
       )}
 
-      <div className="space-y-1.5">
+      <div className="space-y-2">
         <Label htmlFor="email">Email</Label>
         <Input
           id="email"
@@ -36,18 +36,19 @@ export function LoginForm({ next }: { next: string }) {
           required
           defaultValue={state.values?.email}
           aria-invalid={Boolean(state.errors?.email)}
+          className="h-12 rounded-2xl bg-card px-4 shadow-xs"
         />
         {state.errors?.email && (
           <p className="text-xs text-destructive">{state.errors.email}</p>
         )}
       </div>
 
-      <div className="space-y-1.5">
+      <div className="space-y-2">
         <div className="flex items-center justify-between">
           <Label htmlFor="password">Password</Label>
           <Link
             href="/forgot-password"
-            className="text-xs font-medium text-primary underline-offset-4 hover:underline"
+            className="text-sm font-medium text-primary underline-offset-4 hover:underline"
           >
             Forgot password?
           </Link>
@@ -58,13 +59,14 @@ export function LoginForm({ next }: { next: string }) {
           autoComplete="current-password"
           required
           aria-invalid={Boolean(state.errors?.password)}
+          className="h-12 rounded-2xl bg-card pl-4 shadow-xs"
         />
         {state.errors?.password && (
           <p className="text-xs text-destructive">{state.errors.password}</p>
         )}
       </div>
 
-      <Button type="submit" size="lg" disabled={pending} className="w-full">
+      <Button type="submit" size="lg" disabled={pending} className="h-13 w-full rounded-full text-base font-semibold shadow-sm">
         {pending ? "Signing in…" : "Sign in"}
       </Button>
     </form>

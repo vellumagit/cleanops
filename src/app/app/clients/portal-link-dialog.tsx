@@ -33,7 +33,7 @@ export function PortalLinkDialog({
   onClose: () => void;
 }) {
   const [copied, setCopied] = useState(false);
-  const signIn = link ? `${new URL(link).origin}/client/login` : "";
+  const signIn = link ? `${new URL(link).origin}/clients` : "";
 
   async function copy() {
     if (!link) return;

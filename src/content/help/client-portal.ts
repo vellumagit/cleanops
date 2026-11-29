@@ -21,9 +21,13 @@ The client portal is the client's own sign-in to Sollos. They see their visits a
 
 Any client with an email address on file can get in, with no setup and no password:
 
-1. They go to **sollos3.com/client/login** and type the email you have for them.
-2. Sollos emails them a message from your company with one button, **Open my cleans**.
-3. They press it and they're in. The button works once, for an hour. Next time they ask for a new one the same way.
+**From something you sent them (the easy way).** Every invoice page and every visit page opened from a booking email has a **See all my cleans and invoices** button. They press it, and Sollos emails a message from your company with one button, **Open my cleans**. They press that and they're in. There's nothing to type, and no address to remember.
+
+**From the sign-in page.** They go to **sollos3.com/clients**, or press **Client sign-in** at the top of sollos3.com, and type the email you have for them. The same email arrives with the same button.
+
+The button works once, for an hour. Next time they ask for a new one the same way.
+
+Sign-in emails go out even when your account is in quiet mode, because the client asked for them.
 
 If the email they type isn't the one on their profile, nothing arrives. That is on purpose: the page gives the same answer either way, so nobody can use it to find out who your clients are. If a client says no email came, check the address on their profile.
 
@@ -115,12 +119,12 @@ To try the link yourself, open it in a private browser window. In your normal wi
 
 ## The sign-in page
 
-On sollos3.com/client/login:
+On sollos3.com/clients:
 
 - **Email me a link** is the one main button. It is all most clients ever need.
 - **I have a password** is for clients who chose a password before November 2026. It switches to email and password, with **I forgot my password** to set a new one.
 
-The Sollos front page and the staff sign-in page both point clients to it, under **Here to see your cleaner?**
+Both sign-in pages start with two big choices, **I'm a client** and **I'm on the team**, so someone on the wrong one can switch with one press. The top of every page on sollos3.com has **Client sign-in** and **Team sign-in**; on a phone, client sign-in is the bar across the top.
 
 One login opens one client record. If the same email is on file with two cleaning companies that use Sollos, the client sees the one that has had them longest.
 

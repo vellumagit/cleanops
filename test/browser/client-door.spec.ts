@@ -9,7 +9,7 @@
  * render, say the right thing, fit a phone, and fail in words.
  */
 import { beforeAll, describe, expect, it } from "vitest";
-import { click, expectNoCrash, fill, getStack, says, visit, type Stack } from "./stack";
+import { click, expectNoCrash, fill, getStack, openAs, says, visit, type Stack } from "./stack";
 import { company, daysFromNow, job } from "./world";
 
 let stack: Stack;
@@ -34,7 +34,7 @@ describe("the client's way in", () => {
       await s.page.setViewport({ width: 390, height: 844 });
       await visit(stack, s.page, "/client/login");
       const text = await says(s.page, "See your cleans");
-      expect(text).toContain("There is no password to remember.");
+      expect(text).toContain("No password.");
       // One field, one main button; no password box until it is asked for.
       expect(await s.page.$("input[type='password']")).toBeNull();
       expect(await overflow(s.page), "no sideways scroll on a phone").toBeLessThanOrEqual(1);
@@ -44,7 +44,19 @@ describe("the client's way in", () => {
       const sent = await says(s.page, "Check your email.");
       expect(sent).toContain("nobody-we-know@example.test");
       expect(sent).toMatch(/Open my cleans/);
+      expect(sent).toContain("Look in your junk or spam folder.");
+      expect(sent).not.toContain("Type your email and");
       expect(await overflow(s.page)).toBeLessThanOrEqual(1);
+      // Asked again, it answers the same.
+      await click(s.page, "Send it again");
+      await says(s.page, "Check your email.");
+
+      // An address whose inbox we know gets a button straight to it.
+      await click(s.page, "Use a different email");
+      await fill(s.page, "#email", "somebody@gmail.com");
+      await click(s.page, "Email me a link");
+      await says(s.page, "Open Gmail");
+      expect(await s.page.$eval("a[href='https://mail.google.com/']", (a) => a.getAttribute("rel"))).toBe("noopener noreferrer");
 
       // Back to the form, and the password route is there for those who have one.
       await click(s.page, "Use a different email");
@@ -78,18 +90,87 @@ describe("the client's way in", () => {
     }
   });
 
-  it("the Sollos site points a client to it, from the footer and from the staff sign-in page", async () => {
+  it("on the wrong sign-in page, the right one is one press away, both directions", async () => {
     const s = await signedOut();
     try {
-      await visit(stack, s.page, "/login");
-      await says(s.page, "Here to see your cleaner?");
-      await click(s.page, "See your cleans");
-      await says(s.page, "Email me a link");
-      expect(new URL(s.page.url()).pathname).toBe("/client/login");
+      for (const width of [320, 390, 1280]) {
+        await s.page.setViewport({ width, height: 844 });
+        await visit(stack, s.page, "/login");
+        await says(s.page, "Welcome back");
+        expect(await overflow(s.page), `team sign-in at ${width}`).toBeLessThanOrEqual(1);
+        await click(s.page, "I’m a client");
+        await says(s.page, "Email me a link");
+        expect(new URL(s.page.url()).pathname).toBe("/client/login");
+        expect(await overflow(s.page), `client sign-in at ${width}`).toBeLessThanOrEqual(1);
+        expect(await s.page.$eval("a[aria-current='page']", (a) => (a as HTMLElement).innerText)).toContain("I’m a client");
+        await click(s.page, "I’m on the team");
+        await says(s.page, "Welcome back");
+        expect(new URL(s.page.url()).pathname).toBe("/login");
+      }
+      // Someone following a team invite has already said which they are.
+      await visit(stack, s.page, "/login?invite=not-a-real-invite-00000000");
+      await says(s.page, "You've been invited to join a team");
+      expect(await s.page.$("nav[aria-label='Who is signing in?']")).toBeNull();
+      expect(s.errors).toEqual([]);
+    } finally {
+      await s.close();
+    }
+  });
 
+  it("every public page names both sign-ins at the top, and the addresses people guess all lead to the client's", async () => {
+    const s = await signedOut();
+    try {
+      await s.page.setViewport({ width: 1280, height: 800 });
       await visit(stack, s.page, "/pricing");
+      const header = await s.page.$eval("header", (el) => (el as HTMLElement).innerText);
+      expect(header).toContain("Client sign-in");
+      expect(header).toContain("Team sign-in");
       const footer = await s.page.$eval("footer", (el) => (el as HTMLElement).innerText);
       expect(footer).toContain("Here to see your cleaner?");
+      // Nothing pushed off the side where the menu takes over from the links.
+      for (const width of [640, 768, 1023, 1024]) {
+        await s.page.setViewport({ width, height: 800 });
+        expect(await overflow(s.page), `header at ${width}`).toBeLessThanOrEqual(1);
+      }
+
+      // On a phone it is the bar across the top.
+      await s.page.setViewport({ width: 390, height: 844 });
+      await visit(stack, s.page, "/pricing");
+      await says(s.page, "Here about your cleaning?");
+      await click(s.page, /Here about your cleaning/);
+      await says(s.page, "Email me a link");
+
+      // The bar takes the press on every kind of public page, not only where
+      // nothing lies over it.
+      for (const path of ["/", "/help", "/blog", "/house-cleaning-software"]) {
+        await visit(stack, s.page, path);
+        const hit = await s.page.evaluate(() => document.elementFromPoint(195, 22)?.closest("a")?.getAttribute("href") ?? null);
+        expect(hit, path).toBe("/client/login");
+      }
+
+      for (const path of ["/clients", "/my", "/portal", "/client-login", "/customers"]) {
+        await s.page.goto(`${stack.base}${path}`, { waitUntil: "domcontentloaded" });
+        expect(new URL(s.page.url()).pathname, path).toBe("/client/login");
+      }
+      expect(s.errors).toEqual([]);
+    } finally {
+      await s.close();
+    }
+  });
+
+  it("the password pages wear the same frame and fit a phone", async () => {
+    const s = await signedOut();
+    try {
+      await s.page.setViewport({ width: 390, height: 844 });
+      for (const [path, words] of [
+        ["/forgot-password", "Reset your password"],
+        ["/reset-password", "Set new password"],
+        ["/client/reset", "Set a new password"],
+      ]) {
+        await visit(stack, s.page, path);
+        await says(s.page, words);
+        expect(await overflow(s.page), path).toBeLessThanOrEqual(1);
+      }
       expect(s.errors).toEqual([]);
     } finally {
       await s.close();
@@ -137,6 +218,21 @@ describe("the private link to one visit", () => {
       expect(text).toContain("12 Test Street");
       expect(text).toMatch(/Your cleaner\s+Anna/);
       expect(await overflow(s.page), "no sideways scroll on a phone").toBeLessThanOrEqual(1);
+
+      // Their way to everything else: one button, nothing to type. The test
+      // stack has no auth server to make the link, so here it says so in
+      // words; that it sends is test/db/client-sign-in.api.test.ts.
+      expect(text).toContain("We’ll email you a button. No password.");
+      await click(s.page, "See all my cleans and invoices");
+      await says(s.page, "That didn't send. Wait a minute and try again.");
+      // The office opening its client's link is not offered it.
+      const office = await openAs(stack, c.owner);
+      try {
+        await office.page.goto(`${stack.base}/v/${token}`, { waitUntil: "domcontentloaded" });
+        expect(await says(office.page, "Your clean")).not.toContain("See all my cleans and invoices");
+      } finally {
+        await office.close();
+      }
 
       // Ask to move it: a request, and the visit stays.
       await click(s.page, /^Ask to move this visit/);
