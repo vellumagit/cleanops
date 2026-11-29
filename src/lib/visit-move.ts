@@ -11,7 +11,7 @@ import { scheduleFromWallClock } from "@/lib/scheduled-local";
 import { timeLabel } from "@/lib/availability-week";
 import { loadOpenTimes } from "@/lib/open-times-load";
 import { dayLabel, whenLabel, type PublicDay } from "@/lib/online-booking";
-import { clientBookingActions, MAX_SELF_MOVES, occurrenceDate, SKIP_AUTO_APPLY_HOURS } from "@/lib/client-job-requests";
+import { clientBookingActions, MAX_SELF_MOVES, movedBody, MOVED_OPENING, occurrenceDate, SKIP_AUTO_APPLY_HOURS } from "@/lib/client-job-requests";
 
 /**
  * A client moves their own visit to another open time (roadmap phase 4).
@@ -116,7 +116,7 @@ async function movesSoFar(visit: MovableVisit, admin: Admin): Promise<number> {
     .select("id", { count: "exact", head: true })
     .eq("booking_id" as never, visit.id as never)
     .eq("kind" as never, "job_note" as never)
-    .like("body" as never, "Moved their visit from %" as never)) as unknown as { count: number | null };
+    .like("body" as never, `${MOVED_OPENING}%` as never)) as unknown as { count: number | null };
   return count ?? 0;
 }
 
@@ -255,7 +255,7 @@ export async function moveVisit(client: { id: string; name: string }, visit: Mov
       series_id: visit.series_id,
       occurrence_date: occurrenceDate(wall.scheduled_at, tz),
       kind: "job_note",
-      body: `Moved their visit from ${was} to ${when}.`,
+      body: movedBody(was, when),
       status: "resolved",
       resolved_at: new Date().toISOString(),
       auto_applied: true,

@@ -155,6 +155,102 @@ describe.skipIf(!hasPostgrest)("portal invite", { timeout: 120_000 }, () => {
 });
 
 describe.skipIf(!hasPostgrest)("a note on a visit, from the client", { timeout: 120_000 }, () => {
+  it("can be put right or taken back until the visit starts, and the crew and office are told each time", async () => {
+    const { leaveJobNoteAction, changeJobNoteAction, removeJobNoteAction } = await import("@/app/client/(portal)/jobs/[id]/actions");
+    const c = await company();
+    const me = await portalClient(c.org, "Joan Whitfield");
+    const mine = await visit(c.org, me.client, 3, { crew: c.anna });
+    const notes = () =>
+      api.sql<{ id: string; body: string }>("select id, body from public.client_job_requests where booking_id = $1 order by created_at", [mine]);
+    const heard = async (title: string) =>
+      (
+        await api.sql<{ r: string }>(
+          "select recipient_membership_id as r from public.notifications where organization_id = $1 and title like $2",
+          [c.org, title],
+        )
+      ).map((t) => t.r);
+    const press = (action: typeof changeJobNoteAction, fields: Record<string, string>, who = me.userId) =>
+      asUser(who, () => action({}, form({ booking_id: mine, ...fields })));
+
+    // More than one can be left.
+    for (const body of ["No dog", "Gate code 4412"]) {
+      expect(await press(leaveJobNoteAction, { body })).toEqual({ ok: true });
+    }
+    const [dog, gate] = await notes();
+
+    expect(await press(changeJobNoteAction, { note_id: dog.id, body: "  The dog is home after all  " }), api.log()).toEqual({ ok: true });
+    expect((await notes()).map((n) => n.body)).toEqual(["The dog is home after all", "Gate code 4412"]);
+    expect((await heard("Joan Whitfield% changed their note")).sort()).toEqual(
+      [c.anna.membershipId, c.owner.membershipId, c.manager.membershipId].sort(),
+    );
+    // Saved with nothing changed: nobody is bothered again.
+    expect(await press(changeJobNoteAction, { note_id: dog.id, body: "The dog is home after all" })).toEqual({ ok: true });
+    expect(await heard("Joan Whitfield% changed their note")).toHaveLength(3);
+
+    for (const [body, why] of [
+      ["", /Write a note/],
+      ["x".repeat(1001), /under 1000/],
+      ["4242 4242 4242 4242", /don't type a card number/],
+    ] as const) {
+      expect(((await press(changeJobNoteAction, { note_id: dog.id, body })) as { error?: string }).error).toMatch(why);
+    }
+
+    expect(await press(removeJobNoteAction, { note_id: gate.id })).toEqual({ ok: true });
+    expect((await notes()).map((n) => n.id)).toEqual([dog.id]);
+    expect(await heard("Joan Whitfield% took back their note")).toContain(c.anna.membershipId);
+    // Twice, or one that was never there.
+    for (const note_id of [gate.id, "not-an-id", ""]) {
+      expect(await press(removeJobNoteAction, { note_id })).toEqual({ error: "That note isn't there any more. Reload the page." });
+    }
+
+    // Once the visit has started it stands as it is.
+    await api.sql("update public.bookings set scheduled_at = now() - interval '10 minutes', status = 'in_progress' where id = $1", [mine]);
+    expect(((await press(changeJobNoteAction, { note_id: dog.id, body: "Too late" })) as { error?: string }).error).toBeTruthy();
+    expect(((await press(removeJobNoteAction, { note_id: dog.id })) as { error?: string }).error).toBeTruthy();
+    expect((await notes()).map((n) => n.body)).toEqual(["The dog is home after all"]);
+  });
+
+  it("only a note, and only their own: never another client's, the office's record of a call, a request to move or the record of a move", async () => {
+    const { changeJobNoteAction, removeJobNoteAction } = await import("@/app/client/(portal)/jobs/[id]/actions");
+    const { askedToMoveBody, movedBody } = await import("@/lib/client-job-requests");
+    const c = await company();
+    const me = await portalClient(c.org, "Pat Yates");
+    const other = await portalClient(c.org, "Ken Hicks");
+    const mine = await visit(c.org, me.client, 3);
+    const mineToo = await visit(c.org, me.client, 4);
+    const theirs = await visit(c.org, other.client, 3);
+    const put = async (booking: string, client: string, body: string, opts: { by?: string; kind?: string } = {}) =>
+      (
+        await api.sql<{ id: string }>(
+          `insert into public.client_job_requests (organization_id, client_id, booking_id, occurrence_date, kind, body, status, resolved_at, resolved_by)
+           values ($1, $2, $3, current_date, $4, $5, 'resolved', now(), $6) returning id`,
+          [c.org, client, booking, opts.kind ?? "job_note", body, opts.by ?? null],
+        )
+      )[0].id;
+    const cases: Array<[string, string, string]> = [
+      ["another client's note", mine, await put(theirs, other.client, "Theirs")],
+      ["the same client's note on another visit", mine, await put(mineToo, me.client, "The other visit")],
+      ["the office's record of a call", mine, await put(mine, me.client, "Phoned: skip the basement", { by: c.owner.membershipId })],
+      ["a request to move", mine, await put(mine, me.client, askedToMoveBody("Dec 1, 2026 · 11:30 AM", "Friday"))],
+      ["the record of a move", mine, await put(mine, me.client, movedBody("Dec 1", "Dec 2"))],
+      ["a skip request", mine, await put(mine, me.client, "Away", { kind: "skip_occurrence" })],
+    ];
+    for (const [what, booking_id, note_id] of cases) {
+      for (const action of [changeJobNoteAction, removeJobNoteAction]) {
+        expect(await asUser(me.userId, () => action({}, form({ booking_id, note_id, body: "Changed" }))), what).toEqual({
+          error: "That note isn't there any more. Reload the page.",
+        });
+      }
+    }
+    // Someone else's visit, and nobody signed in.
+    for (const action of [changeJobNoteAction, removeJobNoteAction]) {
+      expect(await asUser(me.userId, () => action({}, form({ booking_id: theirs, note_id: cases[0][2], body: "Changed" })))).toEqual({ error: "Job not found." });
+      expect(await asUser(null, () => action({}, form({ booking_id: mine, note_id: cases[0][2], body: "Changed" })))).toHaveProperty("redirected");
+    }
+    expect(await api.sql("select 1 from public.client_job_requests where organization_id = $1 and body = 'Changed'", [c.org])).toEqual([]);
+    expect(await api.sql("select 1 from public.client_job_requests where organization_id = $1", [c.org])).toHaveLength(6);
+  });
+
   it("lands on their own upcoming visit and the crew and office are told; never on someone else's, a finished one, or with a card number", async () => {
     const { leaveJobNoteAction } = await import("@/app/client/(portal)/jobs/[id]/actions");
     const c = await company();
@@ -181,7 +277,8 @@ describe.skipIf(!hasPostgrest)("a note on a visit, from the client", { timeout: 
     expect(await asUser(me.userId, () => leaveJobNoteAction({}, form({ booking_id: theirs, body: "hi" })))).toEqual({ error: "Job not found." });
     expect(await asUser(me.userId, () => leaveJobNoteAction({}, form({ booking_id: finished, body: "Thanks!" })))).toEqual({ error: "This visit is finished." });
     const card = (await asUser(me.userId, () => leaveJobNoteAction({}, form({ booking_id: mine, body: "Charge 4111 1111 1111 1111 please" })))) as { error?: string };
-    expect(card.error).toBeTruthy();
+    // In words for the client, not the office's version about them.
+    expect(card.error).toBe("Please don't type a card number here. You'll get a secure way to pay with your invoice.");
     expect(await api.sql("select 1 from public.client_job_requests where organization_id = $1", [c.org])).toHaveLength(1);
 
     // Archived: the portal is locked.

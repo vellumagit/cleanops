@@ -1,6 +1,9 @@
 import { describe, it, expect } from "vitest";
 import {
+  askedToMoveBody,
   clientBookingActions,
+  clientSaid,
+  movedBody,
   occurrenceDate,
   SKIP_AUTO_APPLY_HOURS,
 } from "./client-job-requests";
@@ -91,6 +94,30 @@ describe("the skip auto-apply window", () => {
         NOW,
       ).skipAutoApplies,
     ).toBe(true);
+  });
+});
+
+describe("clientSaid", () => {
+  const note = (body: string | null) => clientSaid({ kind: "job_note", body });
+
+  it("reads back the two sentences the app writes, as the app writes them", () => {
+    const when = "Dec 1, 2026 · 11:30 AM";
+    expect(note(askedToMoveBody(when, "Friday afternoon"))).toEqual({ what: "asked-to-move", words: "Friday afternoon" });
+    // Their words may hold anything, quotes and new lines included.
+    const wish = 'Any "morning".\nThey said: "noon" is bad. 4 p.m. is fine.';
+    expect(note(askedToMoveBody(when, wish))).toEqual({ what: "asked-to-move", words: wish });
+    expect(note(movedBody(when, "Dec 2, 2026 · 2:00 PM"))).toEqual({
+      what: "moved",
+      words: "From Dec 1, 2026 · 11:30 AM to Dec 2, 2026 · 2:00 PM.",
+    });
+  });
+
+  it("anything else a client wrote is their note, word for word", () => {
+    for (const body of ["no dog", "Asked to move their visit", "I moved their visit from the list", "Moved, sorry"]) {
+      expect(note(body)).toEqual({ what: "note", words: body });
+    }
+    expect(clientSaid({ kind: "skip_occurrence", body: null })).toEqual({ what: "skip", words: null });
+    expect(clientSaid({ kind: "skip_occurrence", body: "Away that week" })).toEqual({ what: "skip", words: "Away that week" });
   });
 });
 

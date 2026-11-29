@@ -108,6 +108,34 @@ export function occurrenceDate(scheduledAtIso: string, tz: string): string {
   return new Date(scheduledAtIso).toLocaleDateString("en-CA", { timeZone: tz });
 }
 
+/**
+ * The sentences the app writes on a visit for a client, kept beside the code
+ * that reads them back. They share a table with the client's own notes, so
+ * without this a client was shown "Asked to move their visit on…" about
+ * themselves, and a cleaner saw a request nobody had answered as a note for
+ * today.
+ */
+export const MOVED_OPENING = "Moved their visit from ";
+export const movedBody = (was: string, when: string) => `${MOVED_OPENING}${was} to ${when}.`;
+export const askedToMoveBody = (when: string, wish: string) => `Asked to move their visit on ${when}. They said: "${wish}"`;
+const ASKED_TO_MOVE = /^Asked to move their visit on .+?\. They said: "([\s\S]*)"$/;
+
+export type ClientSaid =
+  /** Their own words, for the crew: the only kind that is a note. */
+  | { what: "note"; words: string }
+  | { what: "asked-to-move"; words: string }
+  | { what: "moved"; words: string }
+  | { what: "skip"; words: string | null };
+
+export function clientSaid(row: { kind: string; body: string | null }): ClientSaid {
+  const body = row.body ?? "";
+  if (row.kind !== "job_note") return { what: "skip", words: row.body };
+  const asked = ASKED_TO_MOVE.exec(body);
+  if (asked) return { what: "asked-to-move", words: asked[1] };
+  if (body.startsWith(MOVED_OPENING)) return { what: "moved", words: `From ${body.slice(MOVED_OPENING.length)}` };
+  return { what: "note", words: body };
+}
+
 /** Copy for the confirm step, so the client knows which of the two they get. */
 export function skipConfirmCopy(autoApplies: boolean): {
   title: string;

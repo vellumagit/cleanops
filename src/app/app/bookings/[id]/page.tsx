@@ -8,6 +8,7 @@ import {
   Receipt,
   Send,
 } from "lucide-react";
+import { clientSaid as saidWhat } from "@/lib/client-job-requests";
 import { requireMembership, can } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { PageShell } from "@/components/page-shell";
@@ -854,7 +855,7 @@ export default async function BookingDetailPage({
                     <div className="mb-1 flex items-center justify-between gap-2">
                       <p className="sollos-label">
                         {r.kind === "job_note"
-                          ? "Client note for this visit"
+                          ? { note: "Client note for this visit", "asked-to-move": "Client asked to move this visit", moved: "Client moved this visit", skip: "" }[saidWhat(r).what]
                           : r.status === "open"
                             ? "Client asked to skip — needs your call"
                             : r.auto_applied

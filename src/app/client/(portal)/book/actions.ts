@@ -2,7 +2,7 @@
 
 import { requireClientAction } from "@/lib/client-auth";
 import { checkEmailRateLimit } from "@/lib/rate-limit-helpers";
-import { detectCardNumber, CARD_DETECTED_MESSAGE } from "@/lib/card-detection";
+import { detectCardNumber, CLIENT_CARD_MESSAGE } from "@/lib/card-detection";
 import { clientBookingOffer } from "@/lib/booking-page";
 import { getOrgName } from "@/lib/org-name";
 import { bookTimeOnline, publicOpenTimes, sendHeldTimeEmail } from "@/lib/online-booking";
@@ -51,7 +51,7 @@ export async function clientBookTimeAction(_prev: BookState, formData: FormData)
   if (address.length > 300) return { error: "Keep the address under 300 characters." };
   if (note.length > 1000) return { error: "Keep the note under 1000 characters." };
   // A card number typed into a free-text box must not land in the database.
-  if (detectCardNumber(address) || detectCardNumber(note)) return { error: CARD_DETECTED_MESSAGE };
+  if (detectCardNumber(address) || detectCardNumber(note)) return { error: CLIENT_CARD_MESSAGE };
 
   // More room than a stranger gets (6 an hour), but still a ceiling.
   const limit = await checkEmailRateLimit("client-book-time", client.id, 6, 60 * 60_000);

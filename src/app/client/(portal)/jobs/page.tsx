@@ -19,23 +19,37 @@ export default async function ClientJobsPage() {
   const tz = await getOrgTimezone(client.organization_id);
   const supabase = await createSupabaseServerClient();
 
-  const { data: jobs } = await supabase
-    .from("bookings")
-    .select(
-      // service_type_label — the enum is a category, not what the
-      // client bought. Every recurring occurrence otherwise reads "Recurring".
-      "id, scheduled_at, duration_minutes, status, service_type, service_type_label, address",
-    )
-    .eq("client_id", client.id)
-    // Same rule as the portal home: an unconfirmed job is not the client's
-    // business yet. Without this the full history list rendered a bare amber
-    // "Pending" chip via humanizeEnum, which is internal jargon.
-    .neq("status", "pending")
-    .order("scheduled_at", { ascending: false })
-    .limit(200);
+  const nowIso = new Date().toISOString();
+  // service_type_label — the enum is a category, not what the client bought.
+  // Every recurring occurrence otherwise reads "Recurring".
+  const columns = "id, scheduled_at, duration_minutes, status, service_type, service_type_label, address";
+  // Two reads, each in the order it is shown. One list, furthest first, put a
+  // visit two years away at the top of a weekly client's page and the next
+  // one at the bottom, and its limit cut from the near end.
+  //
+  // Pending is left out of both, as on the portal home: an unconfirmed job is
+  // not the client's business yet. One under way now is still to come.
+  const [{ data: upcoming }, { data: past }] = await Promise.all([
+    supabase
+      .from("bookings")
+      .select(columns)
+      .eq("client_id", client.id)
+      .neq("status", "pending")
+      .or(`scheduled_at.gte.${nowIso},status.in.(en_route,in_progress)`)
+      .order("scheduled_at", { ascending: true })
+      .limit(300),
+    supabase
+      .from("bookings")
+      .select(columns)
+      .eq("client_id", client.id)
+      .lt("scheduled_at", nowIso)
+      .not("status", "in", "(pending,en_route,in_progress)")
+      .order("scheduled_at", { ascending: false })
+      .limit(200),
+  ]);
 
   // Fetch review tokens for completed bookings (column not in generated types)
-  const completedIds = (jobs ?? [])
+  const completedIds = [...(upcoming ?? []), ...(past ?? [])]
     .filter((j) => j.status === "completed")
     .map((j) => j.id);
 
@@ -61,35 +75,26 @@ export default async function ClientJobsPage() {
     if (r.booking_id) reviewedBookingIds.set(r.booking_id, r.rating);
   }
 
-  // eslint-disable-next-line react-hooks/purity -- server component: renders once on the server, no hydration to drift
-  const nowMs = Date.now();
-  const upcoming = (jobs ?? []).filter(
-    (j) => new Date(j.scheduled_at).getTime() >= nowMs,
-  );
-  const past = (jobs ?? []).filter(
-    (j) => new Date(j.scheduled_at).getTime() < nowMs,
-  );
-
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold">My cleans</h1>
         <p className="mt-0.5 text-sm text-muted-foreground">
-          Every visit, upcoming or past.
+          Your next clean is first.
         </p>
       </div>
 
       <Section
         tz={tz}
         title="Upcoming"
-        jobs={upcoming}
+        jobs={upcoming ?? []}
         tokenMap={tokenMap}
         reviewedMap={reviewedBookingIds}
       />
       <Section
         tz={tz}
         title="Past"
-        jobs={past}
+        jobs={past ?? []}
         tokenMap={tokenMap}
         reviewedMap={reviewedBookingIds}
       />
@@ -127,16 +132,49 @@ function Section({
           {title}
         </h2>
         <p className="text-sm text-muted-foreground">
-          No {title.toLowerCase()} jobs.
+          No {title.toLowerCase()} cleans.
         </p>
       </section>
     );
   }
+  const rest = jobs.slice(FIRST);
   return (
     <section>
       <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
         {title}
       </h2>
+      <Rows jobs={jobs.slice(0, FIRST)} tz={tz} tokenMap={tokenMap} reviewedMap={reviewedMap} />
+      {/* A <details>, so it opens without JavaScript and needs none. */}
+      {rest.length > 0 && (
+        <details className="group mt-2">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-center rounded-lg border border-border bg-card px-4 text-base font-semibold transition-colors hover:bg-muted group-open:mb-2 [&::-webkit-details-marker]:hidden">
+            <span className="group-open:hidden">
+              Show {rest.length} more
+            </span>
+            <span className="hidden group-open:inline">Show fewer</span>
+          </summary>
+          <Rows jobs={rest} tz={tz} tokenMap={tokenMap} reviewedMap={reviewedMap} />
+        </details>
+      )}
+    </section>
+  );
+}
+
+/** How many of each list show before the client asks for the rest. */
+const FIRST = 10;
+
+function Rows({
+  tz,
+  jobs,
+  tokenMap,
+  reviewedMap,
+}: {
+  tz: string;
+  jobs: Job[];
+  tokenMap: Map<string, string | null>;
+  reviewedMap: Map<string, number>;
+}) {
+  return (
       <ul className="space-y-2">
         {jobs.map((j) => {
           const reviewToken = tokenMap.get(j.id) ?? null;
@@ -155,6 +193,9 @@ function Section({
                   happen. */}
               <Link
                 href={`/client/jobs/${j.id}`}
+                // Opened one at a time; fetching every visit ahead was fifty
+                // page loads for each look at this list.
+                prefetch={false}
                 aria-label={`Open visit on ${formatDateTime(j.scheduled_at, tz)}`}
                 className="absolute inset-0 z-0 rounded-lg"
               />
@@ -222,6 +263,5 @@ function Section({
           );
         })}
       </ul>
-    </section>
   );
 }

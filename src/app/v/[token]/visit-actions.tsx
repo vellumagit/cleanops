@@ -31,8 +31,19 @@ export function VisitActions({
   button: { backgroundColor: string; color: string; borderColor: string };
 }) {
   const [open, setOpen] = useState<Choice | null>(null);
-  const [note, sendNote, sendingNote] = useActionState(visitNoteAction, empty);
-  const [move, sendMove, sendingMove] = useActionState(visitMoveAction, empty);
+  // Once sent, the form closes: left open, it invited sending it again.
+  const close = (res: ClientJobActionState) => {
+    if (res.ok) setOpen(null);
+    return res;
+  };
+  const [note, sendNote, sendingNote] = useActionState<ClientJobActionState, FormData>(
+    async (prev, formData) => close(await visitNoteAction(prev, formData)),
+    empty,
+  );
+  const [move, sendMove, sendingMove] = useActionState<ClientJobActionState, FormData>(
+    async (prev, formData) => close(await visitMoveAction(prev, formData)),
+    empty,
+  );
   const [cancel, sendCancel, sendingCancel] = useActionState(visitCancelAction, empty);
 
   if (cancel.ok) {

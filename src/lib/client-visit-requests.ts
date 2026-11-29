@@ -5,10 +5,10 @@ import { after } from "next/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { cancelJobs } from "@/lib/cancel-jobs";
 import { getOrgTimezone } from "@/lib/org-timezone";
-import { detectCardNumber, CARD_DETECTED_MESSAGE } from "@/lib/card-detection";
+import { detectCardNumber, CLIENT_CARD_MESSAGE } from "@/lib/card-detection";
 import { notify } from "@/lib/notify";
 import { formatDateTime } from "@/lib/format";
-import { clientBookingActions, occurrenceDate } from "@/lib/client-job-requests";
+import { askedToMoveBody, clientBookingActions, clientSaid, occurrenceDate } from "@/lib/client-job-requests";
 
 /**
  * What a client can ask about one of their visits: leave a note, skip it,
@@ -83,7 +83,7 @@ export async function leaveVisitNote(client: RequestClient, booking: RequestVisi
   if (body.length > MAX_NOTE) return { error: `Keep it under ${MAX_NOTE} characters.` };
   // Clients do sometimes type a card number into a free-text box, and it
   // must not land in the database.
-  if (detectCardNumber(body)) return { error: CARD_DETECTED_MESSAGE };
+  if (detectCardNumber(body)) return { error: CLIENT_CARD_MESSAGE };
 
   const state = clientBookingActions(booking);
   if (!state.canNote) {
@@ -151,6 +151,126 @@ export async function leaveVisitNote(client: RequestClient, booking: RequestVisi
   return { ok: true };
 }
 
+/** A note this client left on this visit themselves, or null. */
+async function ownNote(
+  admin: ReturnType<typeof createSupabaseAdminClient>,
+  client: RequestClient,
+  booking: RequestVisit,
+  noteId: string,
+): Promise<{ id: string; body: string } | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(noteId)) return null;
+  const { data, error } = (await admin
+    .from("client_job_requests" as never)
+    .select("id, kind, body, resolved_by")
+    .eq("id" as never, noteId as never)
+    .eq("booking_id" as never, booking.id as never)
+    .eq("client_id" as never, client.id as never)
+    .eq("kind" as never, "job_note" as never)
+    .maybeSingle()) as unknown as {
+    data: { id: string; kind: string; body: string | null; resolved_by: string | null } | null;
+    error: { message: string } | null;
+  };
+  if (error) throw new Error(error.message);
+  // resolved_by: the office typed it for them over the phone, and the office
+  // can change it. A request to move, or the record of a move, is not a note.
+  if (!data?.body || data.resolved_by || clientSaid(data).what !== "note") return null;
+  return { id: data.id, body: data.body };
+}
+
+const NOTE_GONE = "That note isn't there any more. Reload the page.";
+
+/** Tell the crew, who act on it, and the office, who answer for it. */
+function tellAboutNote(
+  client: RequestClient,
+  booking: RequestVisit,
+  said: { crewTitle: string; officeTitle: string; excerpt: string },
+) {
+  after(async () => {
+    const tz = await getOrgTimezone(booking.organization_id);
+    const when = formatDateTime(booking.scheduled_at, tz);
+    for (const membershipId of await assigneeIds(booking.id, booking.assigned_to)) {
+      await notify({
+        organizationId: booking.organization_id,
+        audience: "membership",
+        membershipId,
+        type: "client_request",
+        title: said.crewTitle,
+        body: `${said.excerpt} — for ${when}.`,
+        href: `/field/jobs/${booking.id}`,
+      });
+    }
+    await notify({
+      organizationId: booking.organization_id,
+      audience: "org-management",
+      topic: "clients",
+      type: "client_request",
+      title: said.officeTitle,
+      body: `"${said.excerpt}" — for ${when}.`,
+      href: `/app/bookings/${booking.id}`,
+    });
+  });
+}
+const excerptOf = (body: string) => `${body.slice(0, 160)}${body.length > 160 ? "…" : ""}`;
+
+/** The client puts a note of theirs right. Until the visit starts, as leaving one is. */
+export async function changeVisitNote(
+  client: RequestClient,
+  booking: RequestVisit,
+  noteId: string,
+  bodyRaw: string,
+): Promise<ClientJobActionState> {
+  const body = bodyRaw.trim();
+  if (!body) return { error: "Write a note, or remove it instead." };
+  if (body.length > MAX_NOTE) return { error: `Keep it under ${MAX_NOTE} characters.` };
+  if (detectCardNumber(body)) return { error: CLIENT_CARD_MESSAGE };
+  const state = clientBookingActions(booking);
+  if (!state.canNote) return { error: state.reason ?? "You can't change a note on this visit now." };
+
+  const admin = createSupabaseAdminClient();
+  const note = await ownNote(admin, client, booking, noteId);
+  if (!note) return { error: NOTE_GONE };
+  if (note.body === body) return { ok: true };
+  const { data: saved, error } = (await admin
+    .from("client_job_requests" as never)
+    .update({ body, updated_at: new Date().toISOString() } as never)
+    .eq("id" as never, note.id as never)
+    .select("id")) as unknown as { data: Array<{ id: string }> | null; error: { message: string } | null };
+  if (error) return { error: error.message };
+  if (!saved?.length) return { error: NOTE_GONE };
+
+  tellAboutNote(client, booking, {
+    crewTitle: `${client.name} changed their note`,
+    officeTitle: `${client.name} changed their note`,
+    excerpt: excerptOf(body),
+  });
+  refresh(booking.id);
+  return { ok: true };
+}
+
+/** The client takes a note of theirs back. The crew may have read it, so they are told. */
+export async function removeVisitNote(client: RequestClient, booking: RequestVisit, noteId: string): Promise<ClientJobActionState> {
+  const state = clientBookingActions(booking);
+  if (!state.canNote) return { error: state.reason ?? "You can't change a note on this visit now." };
+  const admin = createSupabaseAdminClient();
+  const note = await ownNote(admin, client, booking, noteId);
+  if (!note) return { error: NOTE_GONE };
+  const { data: gone, error } = (await admin
+    .from("client_job_requests" as never)
+    .delete()
+    .eq("id" as never, note.id as never)
+    .select("id")) as unknown as { data: Array<{ id: string }> | null; error: { message: string } | null };
+  if (error) return { error: error.message };
+  if (!gone?.length) return { error: NOTE_GONE };
+
+  tellAboutNote(client, booking, {
+    crewTitle: `${client.name} took back their note`,
+    officeTitle: `${client.name} took back their note`,
+    excerpt: excerptOf(note.body),
+  });
+  refresh(booking.id);
+  return { ok: true };
+}
+
 /**
  * Skip one visit.
  *
@@ -161,7 +281,7 @@ export async function leaveVisitNote(client: RequestClient, booking: RequestVisi
  */
 export async function skipVisit(client: RequestClient, booking: RequestVisit, reasonRaw: string): Promise<ClientJobActionState> {
   const reason = reasonRaw.trim();
-  if (reason && detectCardNumber(reason)) return { error: CARD_DETECTED_MESSAGE };
+  if (reason && detectCardNumber(reason)) return { error: CLIENT_CARD_MESSAGE };
   if (reason.length > MAX_NOTE) return { error: `Keep it under ${MAX_NOTE} characters.` };
 
   const admin = createSupabaseAdminClient();
@@ -298,7 +418,7 @@ export async function askToMoveVisit(client: RequestClient, booking: RequestVisi
   const wish = wishRaw.trim();
   if (!wish) return { error: "Tell us when would suit you better." };
   if (wish.length > MAX_NOTE) return { error: `Keep it under ${MAX_NOTE} characters.` };
-  if (detectCardNumber(wish)) return { error: CARD_DETECTED_MESSAGE };
+  if (detectCardNumber(wish)) return { error: CLIENT_CARD_MESSAGE };
 
   const state = clientBookingActions(booking);
   if (!state.canNote) return { error: state.reason ?? "This visit can't be changed here." };
@@ -314,7 +434,7 @@ export async function askToMoveVisit(client: RequestClient, booking: RequestVisi
     series_id: booking.series_id,
     occurrence_date: occurrenceDate(booking.scheduled_at, tz),
     kind: "job_note",
-    body: `Asked to move their visit on ${when}. They said: "${wish}"`,
+    body: askedToMoveBody(when, wish),
     // Open: somebody has to answer it. It shows in the office's requests
     // inbox until they do.
     status: "open",

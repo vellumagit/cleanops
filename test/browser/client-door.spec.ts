@@ -326,11 +326,145 @@ describe("the client area, signed in", () => {
       expect(asked[0]).toMatchObject({ status: "open" });
       expect(asked[0].body).toContain("Friday afternoon instead");
       expect(await overflow(s.page)).toBeLessThanOrEqual(1);
+      // Said back in their own words, not as the office's record of them.
+      const told = await says(s.page, "You asked to move it");
+      expect(told).toContain("Friday afternoon instead");
+      expect(told).toContain("Waiting on the office");
+      expect(told).not.toContain("their visit on");
 
       for (const path of ["/client/jobs", "/client/request", "/client/invoices"]) {
         await visit(stack, s.page, path);
         expect(await overflow(s.page), path).toBeLessThanOrEqual(1);
       }
+      expect(s.errors).toEqual([]);
+
+      // The crew isn't told of a request nobody has answered.
+      const anna = await openAs(stack, c.anna, { phone: true });
+      try {
+        await visit(stack, anna.page, `/field/jobs/${id}`);
+        const job = await says(anna.page, "12 Test Street");
+        expect(job).not.toContain("Friday afternoon instead");
+      } finally {
+        await anna.close();
+      }
+    } finally {
+      await s.close();
+    }
+  });
+
+  /**
+   * Brian, 2026-11-28: the second note wouldn't go, and there was no way to
+   * change the first. The form shut itself as soon as it was opened.
+   */
+  it("more than one note can be left, changed and taken back without reloading the page", async () => {
+    const c = await company(stack, "Notes");
+    const [user] = await stack.api.sql<{ id: string }>(
+      "insert into auth.users (email, raw_user_meta_data) values ($1, '{}'::jsonb) returning id",
+      [`notes.${Date.now()}@example.test`],
+    );
+    await stack.api.sql("update public.clients set profile_id = $2 where id = $1", [c.client, user.id]);
+    const id = await job(stack, c, { at: daysFromNow(5), minutes: 120, crew: [c.anna] });
+    const bodies = async () =>
+      (
+        await stack.api.sql<{ body: string }>("select body from public.client_job_requests where booking_id = $1 order by created_at", [id])
+      ).map((r) => r.body);
+
+    const s = await signedOut();
+    try {
+      await s.page.setViewport({ width: 390, height: 844 });
+      for (const cookie of stack.api.sessionCookies(user.id, "notes@example.test")) {
+        await s.page.setCookie({ name: cookie.name, value: cookie.value, url: stack.base });
+      }
+      await visit(stack, s.page, `/client/jobs/${id}`);
+      for (const note of ["No dog today", "The side gate is open", "Skip the basement"]) {
+        await click(s.page, "Leave a note for this visit");
+        await fill(s.page, "textarea[name='body']", note);
+        await click(s.page, "Send to my cleaner");
+        await says(s.page, /Your note is with your cleaner and the office/);
+        await says(s.page, note);
+      }
+      expect(await bodies()).toEqual(["No dog today", "The side gate is open", "Skip the basement"]);
+      expect(await overflow(s.page)).toBeLessThanOrEqual(1);
+
+      // Newest first, so the first Change is the last one written.
+      await click(s.page, "Change");
+      await fill(s.page, "textarea[aria-label='Your note']", "Skip the basement and the attic");
+      expect(await overflow(s.page), "changing, on a phone").toBeLessThanOrEqual(1);
+      await click(s.page, "Save my note");
+      await says(s.page, "Skip the basement and the attic");
+      await expect.poll(bodies, { timeout: 20_000 }).toEqual(["No dog today", "The side gate is open", "Skip the basement and the attic"]);
+
+      await click(s.page, "Remove");
+      await says(s.page, "Remove this note?");
+      await click(s.page, "Remove it");
+      await expect.poll(bodies, { timeout: 20_000 }).toEqual(["No dog today", "The side gate is open"]);
+
+      // A card number is refused in words meant for them.
+      await click(s.page, "Leave a note for this visit");
+      await fill(s.page, "textarea[name='body']", "4242 4242 4242 4242");
+      await click(s.page, "Send to my cleaner");
+      const refused = await says(s.page, /Please don.t type a card number here/);
+      expect(refused).not.toContain("Have the client pay");
+      expect(await bodies()).toHaveLength(2);
+      expect(s.errors).toEqual([]);
+    } finally {
+      await s.close();
+    }
+  });
+
+  it("My cleans: the next one first, ten at a time, the rest on one press", async () => {
+    const c = await company(stack, "CleanList");
+    const [user] = await stack.api.sql<{ id: string }>(
+      "insert into auth.users (email, raw_user_meta_data) values ($1, '{}'::jsonb) returning id",
+      [`list.${Date.now()}@example.test`],
+    );
+    await stack.api.sql("update public.clients set profile_id = $2 where id = $1", [c.client, user.id]);
+    // A fortnightly series two years out, and a few behind.
+    for (let i = 1; i <= 26; i++) await job(stack, c, { at: daysFromNow(i * 14), minutes: 60, crew: [] });
+    for (let i = 1; i <= 12; i++) await job(stack, c, { at: daysFromNow(-i * 14), minutes: 60, status: "completed", crew: [] });
+    // Pencilled in: not the client's business yet. Under way now: still to come.
+    await job(stack, c, { at: daysFromNow(3), minutes: 60, status: "pending", crew: [] });
+    const now = await job(stack, c, { at: new Date(Date.now() - 30 * 60_000).toISOString(), minutes: 120, status: "in_progress", crew: [c.anna] });
+
+    const s = await signedOut();
+    try {
+      await s.page.setViewport({ width: 390, height: 844 });
+      for (const cookie of stack.api.sessionCookies(user.id, "list@example.test")) {
+        await s.page.setCookie({ name: cookie.name, value: cookie.value, url: stack.base });
+      }
+      await visit(stack, s.page, "/client/jobs");
+      await says(s.page, "Your next clean is first.");
+      const listed = (section: number, onlyShown: boolean) =>
+        s.page.evaluate(
+          (n: number, shown: boolean) =>
+            [...document.querySelectorAll("main section")][n]
+              ? [...[...document.querySelectorAll("main section")][n].querySelectorAll("li a[href^='/client/jobs/']")]
+                  .filter((a) => !shown || a.checkVisibility())
+                  .map((a) => a.getAttribute("href")!.split("/").pop()!)
+              : [],
+          section,
+          onlyShown,
+        );
+      const order = async (ids: string[]) =>
+        Promise.all(ids.map(async (v) => Date.parse((await stack.api.sql<{ at: string }>("select scheduled_at as at from public.bookings where id = $1", [v]))[0].at)));
+
+      const first = await listed(0, true);
+      expect(first).toHaveLength(10);
+      expect(first[0], "the one under way is first").toBe(now);
+      const times = await order(first);
+      expect(times, "nearest first").toEqual([...times].sort((a, b) => a - b));
+      expect(await overflow(s.page)).toBeLessThanOrEqual(1);
+
+      await click(s.page, "Show 17 more");
+      await expect.poll(async () => (await listed(0, true)).length, { timeout: 15_000 }).toBe(27);
+      const all = await order(await listed(0, true));
+      expect(all).toEqual([...all].sort((a, b) => a - b));
+      expect(await overflow(s.page), "opened").toBeLessThanOrEqual(1);
+
+      const past = await order(await listed(1, true));
+      expect(past).toHaveLength(10);
+      expect(past, "the last one first").toEqual([...past].sort((a, b) => b - a));
+      await says(s.page, "Show 2 more");
       expect(s.errors).toEqual([]);
     } finally {
       await s.close();

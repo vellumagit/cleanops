@@ -7,8 +7,9 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getOrgTimezone } from "@/lib/org-timezone";
 import { formatDate, formatDateTime, formatDurationMinutes, humanizeEnum } from "@/lib/format";
 import { StatusBadge, bookingStatusTone } from "@/components/status-badge";
-import { clientBookingActions } from "@/lib/client-job-requests";
+import { clientBookingActions, clientSaid } from "@/lib/client-job-requests";
 import { ClientJobActions } from "./job-actions";
+import { SaidList, type SaidItem } from "./said-list";
 import { visitMoveState } from "@/lib/visit-move";
 import { visitLinkFor } from "@/lib/visit-link";
 
@@ -116,7 +117,7 @@ export default async function ClientJobPage({
   // "you asked us to…" rather than letting them wonder if it went through.
   const { data: saidRaw } = (await admin
     .from("client_job_requests" as never)
-    .select("id, kind, body, status, auto_applied, created_at")
+    .select("id, kind, body, status, auto_applied, resolved_by, created_at")
     .eq("booking_id", booking.id)
     .eq("client_id", client.id)
     .order("created_at", { ascending: false })) as unknown as {
@@ -126,6 +127,7 @@ export default async function ClientJobPage({
       body: string | null;
       status: string;
       auto_applied: boolean;
+      resolved_by: string | null;
       created_at: string;
     }> | null;
   };
@@ -138,6 +140,31 @@ export default async function ClientJobPage({
   // The picker lives on the visit's own private page.
   const moveLink = move.allowed ? await visitLinkFor(booking.id) : null;
   const service = booking.service_type_label ?? humanizeEnum(booking.service_type);
+
+  // In the client's own words: what they wrote, not how the office's record
+  // of it reads.
+  const saidItems: SaidItem[] = said.map((r) => {
+    const it = clientSaid(r);
+    const waiting = { text: "Waiting on the office", tone: "waiting" as const };
+    return {
+      id: r.id,
+      date: formatDate(r.created_at, tz),
+      words: it.words,
+      label: { note: "Note", "asked-to-move": "You asked to move it", moved: "You moved it", skip: "Skip request" }[it.what],
+      badge:
+        it.what === "skip"
+          ? r.status === "resolved"
+            ? { text: r.auto_applied ? "Cancelled" : "Sorted", tone: "done" }
+            : waiting
+          : it.what === "asked-to-move"
+            ? r.status === "resolved"
+              ? { text: "Sorted", tone: "done" }
+              : waiting
+            : null,
+      // The office's note of a phone call is the office's to change.
+      canChange: it.what === "note" && !r.resolved_by && state.canNote,
+    };
+  });
 
   // Google Calendar template link — UTC basic timestamps; Google localizes
   // on display, so the client sees their own wall-clock time.
@@ -230,64 +257,22 @@ export default async function ClientJobPage({
         </dl>
       </div>
 
-      {moveLink && (
-        <Link
-          href={`${new URL(moveLink).pathname}/move`}
-          className="flex min-h-12 items-center justify-between rounded-xl border border-border bg-card px-5 text-base font-medium hover:bg-muted"
-        >
-          Move to another time
-          <span aria-hidden className="text-muted-foreground">
-            →
-          </span>
-        </Link>
-      )}
-
       <ClientJobActions
         bookingId={booking.id}
         canNote={state.canNote}
         canSkip={state.canSkip}
         skipAutoApplies={state.skipAutoApplies}
         reason={state.reason}
+        moveHref={moveLink ? `${new URL(moveLink).pathname}/move` : null}
       />
 
-      {said.length > 0 && (
+      {saidItems.length > 0 && (
         <div className="rounded-xl border border-border bg-card p-5">
           <h2 className="flex items-center gap-2 text-sm font-semibold">
             <FileText className="h-4 w-4 text-muted-foreground" />
             What you&rsquo;ve told us
           </h2>
-          <ul className="mt-3 space-y-3">
-            {said.map((r) => (
-              <li key={r.id} className="text-[13px]">
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
-                  <span className="font-medium text-foreground">
-                    {r.kind === "job_note" ? "Note" : "Skip request"}
-                  </span>
-                  <span>{formatDate(r.created_at, tz)}</span>
-                  {r.kind === "skip_occurrence" && (
-                    <span
-                      className={
-                        r.status === "resolved"
-                          ? "rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400"
-                          : "rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-400"
-                      }
-                    >
-                      {r.status === "resolved"
-                        ? r.auto_applied
-                          ? "Cancelled"
-                          : "Sorted"
-                        : "Waiting on the office"}
-                    </span>
-                  )}
-                </div>
-                {r.body && (
-                  <p className="mt-1 whitespace-pre-wrap text-muted-foreground">
-                    {r.body}
-                  </p>
-                )}
-              </li>
-            ))}
-          </ul>
+          <SaidList bookingId={booking.id} items={saidItems} />
         </div>
       )}
     </div>

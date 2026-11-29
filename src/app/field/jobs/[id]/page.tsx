@@ -11,6 +11,7 @@ import {
   StickyNote,
   MessageSquare,
 } from "lucide-react";
+import { clientSaid } from "@/lib/client-job-requests";
 import { jobAddress, propertyLabel } from "@/lib/client-properties";
 import { requireMembership } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -270,7 +271,9 @@ export default async function FieldJobDetailPage({
     .order("created_at", { ascending: true })) as unknown as {
     data: Array<{ id: string; body: string | null; created_at: string }> | null;
   };
-  const clientNotes = (clientNotesRaw ?? []).filter((n) => n.body);
+  // Their notes only. A request to move the visit is the office's to answer,
+  // and the crew isn't told of it until something changes.
+  const clientNotes = (clientNotesRaw ?? []).filter((n) => n.body && clientSaid({ kind: "job_note", body: n.body }).what === "note");
 
   // Photos, all assignee segments, and checklist items only depend on
   // booking.id — fetch them in parallel. Serializing these round-trips made

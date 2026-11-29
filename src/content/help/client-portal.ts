@@ -144,7 +144,7 @@ The tabs along the bottom are **Home**, **My cleans**, **New clean**, and **Invo
 
 ## My cleans
 
-**My cleans** lists **Upcoming** and **Past** visits with the date and time, service, length, address, and status. Cancelled visits show as cancelled. A finished visit has a **Leave a review** link. Once the client has left a review, their stars show instead (see [Reviews](help:reviews)).
+**My cleans** lists **Upcoming** visits, the next one first, and **Past** ones, the latest first, with the date and time, service, length, address, and status. Each list shows ten, with a button for the rest. Cancelled visits show as cancelled. A finished visit has a **Leave a review** link. Once the client has left a review, their stars show instead (see [Reviews](help:reviews)).
 
 ## A visit
 
@@ -158,6 +158,7 @@ For a confirmed or pending visit that hasn't started, the client has three butto
 - Shows on the booking as **Client note for this visit**, and owners, admins, and managers get a notification.
 - Applies to this visit only. It never changes the booking's standing notes.
 - Arrives already marked done. It's information, not a request waiting on you.
+- Can be changed or removed by the client, under **What you've told us**, until the visit starts. The crew and the office are told each time. A note you typed for them after a phone call stays as you wrote it.
 
 Notes can be up to 1,000 characters. A note that looks like a card number is refused.
 
@@ -180,7 +181,7 @@ Notes can be up to 1,000 characters. A note that looks like a card number is ref
 - **48 hours or more away**: the button reads **Skip this cleaning**. The visit is cancelled straight away. You get a notification, and so does the assigned crew. It comes off the calendars, and the rest of a recurring schedule carries on as normal.
 - **Less than 48 hours away**: the button reads **Ask to skip**. Nothing is cancelled yet. The request goes to your [Requests](/app/bookings/requests) page for you to approve or decline, and owners, admins, and managers get a notification and an email. See [Requests](help:requests).
 
-Under **What you've told us**, the client sees their past notes and skip requests. A skip shows as **Cancelled** (done automatically), **Sorted** (you handled it), or **Waiting on the office**.
+Under **What you've told us**, the client sees their notes, moves and requests, in their own words. A request to move shows as **Waiting on the office** until you handle it. A skip shows as **Cancelled** (done automatically), **Sorted** (you handled it), or **Waiting on the office**.
 
 Once a visit has started, finished, or been cancelled, the buttons are gone and the client sees why: for example, "Your cleaner has already started. Call the office if you need to change something now."
 

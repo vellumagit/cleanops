@@ -1,11 +1,13 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { MessageSquarePlus, CalendarX2, CalendarClock } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { skipConfirmCopy } from "@/lib/client-job-requests";
+import { cn } from "@/lib/utils";
 import {
   askToMoveAction,
   leaveJobNoteAction,
@@ -20,7 +22,11 @@ const empty: ClientJobActionState = {};
  * it, skip it. (The private link in a booking email offers the same three:
  * app/v/[token].)
  *
- * Both are deliberately behind a disclosure rather than sitting open: this
+ * Moving is one or the other, never both: pick a new time (moveHref) where the
+ * company allows it, or ask. Both were here together until 2026-11-28, and
+ * the owner who set the company up pressed the wrong one twice.
+ *
+ * All are deliberately behind a disclosure rather than sitting open: this
  * screen is mostly read — when is it, who is coming — and a permanently open
  * textarea makes a page look like a form to fill in rather than an answer.
  */
@@ -30,35 +36,48 @@ export function ClientJobActions({
   canSkip,
   skipAutoApplies,
   reason,
+  moveHref,
 }: {
   bookingId: string;
   canNote: boolean;
   canSkip: boolean;
   skipAutoApplies: boolean;
   reason: string | null;
+  /** Where they pick a new time themselves, when they may. */
+  moveHref: string | null;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState<null | "note" | "move" | "skip">(null);
 
-  const [noteState, noteAction, notePending] = useActionState(
-    leaveJobNoteAction,
+  // What just went through, said once, until they start something else.
+  const [sent, setSent] = useState<null | "note" | "move">(null);
+  const start = (what: "note" | "move" | "skip") => {
+    setSent(null);
+    setOpen(what);
+  };
+  // Closed when the answer comes back, not whenever the last answer was yes:
+  // an answer is kept, so every form opened after the first one shut itself
+  // again at once, and a client could leave exactly one note.
+  const finish = (what: null | "note" | "move") => (res: ClientJobActionState) => {
+    if (res.ok) {
+      setOpen(null);
+      setSent(what);
+      router.refresh();
+    }
+    return res;
+  };
+  const [noteState, noteAction, notePending] = useActionState<ClientJobActionState, FormData>(
+    async (prev, formData) => finish("note")(await leaveJobNoteAction(prev, formData)),
     empty,
   );
-  const [skipState, skipAction, skipPending] = useActionState(
-    requestSkipAction,
+  const [skipState, skipAction, skipPending] = useActionState<ClientJobActionState, FormData>(
+    async (prev, formData) => finish(null)(await requestSkipAction(prev, formData)),
     empty,
   );
-
-  const [moveState, moveAction, movePending] = useActionState(
-    askToMoveAction,
+  const [moveState, moveAction, movePending] = useActionState<ClientJobActionState, FormData>(
+    async (prev, formData) => finish("move")(await askToMoveAction(prev, formData)),
     empty,
   );
-
-  // A completed action leaves the page stale until the server data comes back.
-  if ((noteState.ok || skipState.ok || moveState.ok) && open) {
-    setOpen(null);
-    router.refresh();
-  }
 
   if (!canNote && !canSkip) {
     return reason ? (
@@ -72,13 +91,14 @@ export function ClientJobActions({
 
   return (
     <div className="space-y-3">
-      {moveState.ok && open === null && (
+      {sent && (
         <p
           role="status"
           className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-base text-emerald-900 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-200"
         >
-          We&rsquo;ve passed that on. The office will be in touch about a new time. Until they are, this visit is
-          still booked as shown.
+          {sent === "note"
+            ? "Your note is with your cleaner and the office. You can change it below until the visit starts."
+            : "We’ve passed that on. The office will be in touch about a new time. Until they are, this visit is still booked as shown."}
         </p>
       )}
       {open === null && (
@@ -89,23 +109,30 @@ export function ClientJobActions({
               variant="outline"
               size="lg"
               className="h-12 justify-start"
-              onClick={() => setOpen("note")}
+              onClick={() => start("note")}
             >
               <MessageSquarePlus className="mr-2 h-4 w-4" />
               Leave a note for this visit
             </Button>
           )}
-          {canNote && (
-            <Button
-              type="button"
-              variant="outline"
-              size="lg"
-              className="h-12 justify-start"
-              onClick={() => setOpen("move")}
-            >
+          {moveHref ? (
+            <Link href={moveHref} className={cn(buttonVariants({ variant: "outline", size: "lg" }), "h-12 justify-start")}>
               <CalendarClock className="mr-2 h-4 w-4" />
-              Ask to move this visit
-            </Button>
+              Move to another time
+            </Link>
+          ) : (
+            canNote && (
+              <Button
+                type="button"
+                variant="outline"
+                size="lg"
+                className="h-12 justify-start"
+                onClick={() => start("move")}
+              >
+                <CalendarClock className="mr-2 h-4 w-4" />
+                Ask to move this visit
+              </Button>
+            )
           )}
           {canSkip && (
             <Button
@@ -113,7 +140,7 @@ export function ClientJobActions({
               variant="outline"
               size="lg"
               className="h-12 justify-start"
-              onClick={() => setOpen("skip")}
+              onClick={() => start("skip")}
             >
               <CalendarX2 className="mr-2 h-4 w-4" />
               {skipAutoApplies ? "Skip this cleaning" : "Ask to skip"}

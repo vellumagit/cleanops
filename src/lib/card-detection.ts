@@ -123,6 +123,13 @@ export function noCardNumber(input: unknown): boolean {
   return detectCardNumber(input) === null;
 }
 
+/**
+ * The same refusal, for a client or a visitor. The office's version talks
+ * about "the client" to the client.
+ */
+export const CLIENT_CARD_MESSAGE =
+  "Please don't type a card number here. You'll get a secure way to pay with your invoice.";
+
 /** Standard rejection message to show users when card data is detected. */
 export const CARD_DETECTED_MESSAGE =
   "Don't store card numbers here. Have the client pay via the Stripe link on the invoice instead.";

@@ -3,7 +3,7 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { sendOrgEmail, isClientEmailPaused, isEmailConfigured } from "@/lib/email";
-import { detectCardNumber, CARD_DETECTED_MESSAGE } from "@/lib/card-detection";
+import { detectCardNumber, CLIENT_CARD_MESSAGE } from "@/lib/card-detection";
 
 /**
  * "I'd like a clean": one request, filed for the office to answer.
@@ -54,7 +54,7 @@ export async function fileBookingRequest(input: {
   ] as const) {
     if (value.length > MAX_TEXT) return { ok: false, error: `Keep the ${label} under ${MAX_TEXT} characters.` };
     // A card number typed into a free-text box must not land in the database.
-    if (value && detectCardNumber(value)) return { ok: false, error: `${CARD_DETECTED_MESSAGE} (in ${label})` };
+    if (value && detectCardNumber(value)) return { ok: false, error: `${CLIENT_CARD_MESSAGE} (in ${label})` };
   }
   if (preferredDate && !/^\d{4}-\d{2}-\d{2}$/.test(preferredDate)) {
     return { ok: false, error: "Pick the date from the calendar, or leave it empty." };

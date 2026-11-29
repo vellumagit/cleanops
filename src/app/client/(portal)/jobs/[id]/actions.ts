@@ -5,7 +5,9 @@ import { requireClientAction } from "@/lib/client-auth";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import {
   askToMoveVisit,
+  changeVisitNote,
   leaveVisitNote,
+  removeVisitNote,
   skipVisit,
   type ClientJobActionState,
   type RequestVisit,
@@ -43,6 +45,22 @@ export async function leaveJobNoteAction(_prev: ClientJobActionState, formData: 
   const booking = await ownedBooking(bookingId, client.id);
   if (!booking) return { error: "Job not found." };
   return leaveVisitNote(client, booking, String(formData.get("body") ?? ""));
+}
+
+export async function changeJobNoteAction(_prev: ClientJobActionState, formData: FormData): Promise<ClientJobActionState> {
+  const client = await requireClientAction();
+  const bookingId = String(formData.get("booking_id") ?? "").trim();
+  const booking = bookingId ? await ownedBooking(bookingId, client.id) : null;
+  if (!booking) return { error: "Job not found." };
+  return changeVisitNote(client, booking, String(formData.get("note_id") ?? ""), String(formData.get("body") ?? ""));
+}
+
+export async function removeJobNoteAction(_prev: ClientJobActionState, formData: FormData): Promise<ClientJobActionState> {
+  const client = await requireClientAction();
+  const bookingId = String(formData.get("booking_id") ?? "").trim();
+  const booking = bookingId ? await ownedBooking(bookingId, client.id) : null;
+  if (!booking) return { error: "Job not found." };
+  return removeVisitNote(client, booking, String(formData.get("note_id") ?? ""));
 }
 
 export async function requestSkipAction(_prev: ClientJobActionState, formData: FormData): Promise<ClientJobActionState> {

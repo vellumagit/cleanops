@@ -7,7 +7,7 @@ import { checkEmailRateLimit, checkIpRateLimit, getIp } from "@/lib/rate-limit-h
 import { TURNSTILE_FIELD, verifyTurnstile } from "@/lib/turnstile";
 import { findOrCreateClient } from "@/lib/find-or-create-client";
 import { normalizePhone } from "@/lib/phone";
-import { detectCardNumber, CARD_DETECTED_MESSAGE } from "@/lib/card-detection";
+import { detectCardNumber, CLIENT_CARD_MESSAGE } from "@/lib/card-detection";
 import { canBookTime, publicBookingPage } from "@/lib/booking-page";
 import { bookTimeOnline, publicOpenTimes, sendHeldTimeEmail, type PublicDay } from "@/lib/online-booking";
 
@@ -79,7 +79,7 @@ export async function bookTimeAction(_prev: BookState, formData: FormData): Prom
   if (address.length > 300) return { error: "Keep the address under 300 characters." };
   if (note.length > 1000) return { error: "Keep the note under 1000 characters." };
   // A card number typed into a free-text box must not land in the database.
-  if (detectCardNumber(address) || detectCardNumber(note)) return { error: CARD_DETECTED_MESSAGE };
+  if (detectCardNumber(address) || detectCardNumber(note)) return { error: CLIENT_CARD_MESSAGE };
 
   const byIp = await checkIpRateLimit("book-time", 6, 60 * 60_000);
   const byEmail = await checkEmailRateLimit("book-time", email, 3, 60 * 60_000);
