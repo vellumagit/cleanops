@@ -118,6 +118,7 @@ export const CLIENT_FACING_AUTOMATION_KEYS: ReadonlySet<string> = new Set([
   "booking_cancelled_sms",
   "booking_reminder_client_email",
   "booking_reminder_client_sms",
+  "same_day_reminder_sms",
   "invoice_overdue_reminder",
   "invoice_paid_receipt",
   "review_request_after_completion",

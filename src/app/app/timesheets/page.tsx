@@ -18,6 +18,8 @@ import {
 } from "@/lib/wall-clock";
 import { maybeDecryptField } from "@/lib/field-encryption";
 import { judgeCompletion } from "@/lib/job-visits";
+import { farClockOuts, pin, siteKey } from "@/lib/punch-distance";
+import { smsCountryFor } from "@/lib/sms-registration-rules";
 import { TimesheetsView } from "./timesheets-view";
 import { periodContaining, type PaySchedule } from "@/lib/pay-schedule";
 import type {
@@ -62,10 +64,15 @@ export default async function TimesheetsPage({
   // from/to params always win (custom ranges stay possible).
   const { data: orgSched } = (await createSupabaseAdminClient()
     .from("organizations")
-    .select("pay_schedule, pay_anchor" as never)
+    .select("pay_schedule, pay_anchor, holiday_region, timezone" as never)
     .eq("id", membership.organization_id)
     .maybeSingle()) as unknown as {
-    data: { pay_schedule: string | null; pay_anchor: string | null } | null;
+    data: {
+      pay_schedule: string | null;
+      pay_anchor: string | null;
+      holiday_region: string | null;
+      timezone: string | null;
+    } | null;
   };
   const paySchedule = (orgSched?.pay_schedule ?? null) as PaySchedule | null;
   const payAnchor = orgSched?.pay_anchor ?? null;
@@ -158,7 +165,13 @@ export default async function TimesheetsPage({
   ).toISOString();
 
   // Fetch time entries with booking + employee details
-  const [{ data: entries, error }, { data: employees }, { data: ptoRequests }, { data: recentBookings }] =
+  const [
+    { data: entries, error },
+    { data: employees },
+    { data: ptoRequests },
+    { data: recentBookings },
+    { data: pinHistory, error: pinHistoryError },
+  ] =
     await Promise.all([
       supabase
         .from("time_entries")
@@ -180,6 +193,8 @@ export default async function TimesheetsPage({
           clock_in_lng,
           clock_out_lat,
           clock_out_lng,
+          payroll_run_id,
+          subcontractor_run_id,
           employee:memberships!time_entries_employee_id_fkey (
             id,
             display_name,
@@ -193,6 +208,7 @@ export default async function TimesheetsPage({
             total_cents,
             status,
             address,
+            client_id,
             client:clients ( name )
           )
         `,
@@ -222,6 +238,8 @@ export default async function TimesheetsPage({
           clock_in_lng: number | null;
           clock_out_lat: number | null;
           clock_out_lng: number | null;
+          payroll_run_id: string | null;
+          subcontractor_run_id: string | null;
           employee: {
             id: string;
             display_name: string | null;
@@ -235,6 +253,7 @@ export default async function TimesheetsPage({
             total_cents: number;
             status: string;
             address: string | null;
+            client_id: string | null;
             client: { name: string | null } | null;
           } | null;
         }> | null;
@@ -304,9 +323,59 @@ export default async function TimesheetsPage({
         .lt("scheduled_at", bookingsWindowTo)
         .order("scheduled_at", { ascending: false })
         .limit(500),
+      // Recent clock-ins and outs, for learning where each address is
+      // (src/lib/punch-distance.ts).
+      supabase
+        .from("time_entries")
+        .select(
+          "id, employee_id, clock_in_at, clock_out_at, clock_in_lat, clock_in_lng, clock_out_lat, clock_out_lng, booking:bookings ( client_id, address )",
+        )
+        .eq("organization_id", membership.organization_id)
+        .not("clock_in_lat", "is", null)
+        .lt("clock_in_at", toIso)
+        .order("clock_in_at", { ascending: false })
+        .limit(1000) as unknown as Promise<{
+        data: Array<{
+          id: string;
+          employee_id: string;
+          clock_in_at: string;
+          clock_out_at: string | null;
+          clock_in_lat: number | null;
+          clock_in_lng: number | null;
+          clock_out_lat: number | null;
+          clock_out_lng: number | null;
+          booking: { client_id: string | null; address: string | null } | null;
+        }> | null;
+        error: { message: string } | null;
+      }>,
     ]);
 
   if (error) throw error;
+  // Only a hint is lost without it: each shift is then measured from its own
+  // clock-in.
+  if (pinHistoryError) console.error("[timesheets] pin history failed:", pinHistoryError.message);
+
+  const toPunch = (e: {
+    id: string;
+    employee_id: string;
+    clock_in_at: string;
+    clock_out_at: string | null;
+    clock_in_lat: number | null;
+    clock_in_lng: number | null;
+    clock_out_lat: number | null;
+    clock_out_lng: number | null;
+    booking: { client_id: string | null; address: string | null } | null;
+  }) => ({
+    id: e.id,
+    employee_id: e.employee_id,
+    site: siteKey(e.booking?.client_id, e.booking?.address),
+    in: pin(e.clock_in_lat, e.clock_in_lng),
+    out: pin(e.clock_out_lat, e.clock_out_lng),
+    in_at: e.clock_in_at,
+    out_at: e.clock_out_at,
+  });
+  const far = farClockOuts((entries ?? []).map(toPunch), (pinHistory ?? []).map(toPunch));
+  const distanceUnit = orgSched && smsCountryFor(orgSched) === "US" ? "mi" : "km";
 
   // Everyone is paid by the hour. A flat/percent pay_type column existed with
   // no way to set it and was dropped on 2026-11-11 (20261111020000).
@@ -464,6 +533,10 @@ export default async function TimesheetsPage({
       clock_in_lng: e.clock_in_lng ?? null,
       clock_out_lat: e.clock_out_lat ?? null,
       clock_out_lng: e.clock_out_lng ?? null,
+      far_clock_out:
+        e.over_confirmed_at || e.payroll_run_id || e.subcontractor_run_id
+          ? null
+          : (far.get(e.id) ?? null),
       // Analysis
       punctuality,
       punctuality_minutes: punctualityMinutes,
@@ -683,6 +756,7 @@ export default async function TimesheetsPage({
         bookings={bookingOptions}
         openShifts={openShifts}
         orgTz={orgTz}
+        distanceUnit={distanceUnit}
         from={from}
         to={to}
       />

@@ -154,6 +154,7 @@ export async function getOrgSmsContext(
 const CLIENT_FACING_SMS_KEYS = new Set([
   "booking_confirmation_sms",
   "booking_reminder_client_sms",
+  "same_day_reminder_sms",
   "booking_rescheduled_sms",
   "booking_cancelled_sms",
   // Billing texts — the message type is gated by its (channel-less) org

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { getActionContext } from "@/lib/actions";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { NOTIFICATION_EVENTS } from "@/lib/notification-preferences";
 import { updateAutomationSettings } from "@/lib/automation-settings-write";
 
 export type AutomationKey =
@@ -65,6 +66,8 @@ export type AutomationKey =
   // do before Twilio is live.
   | "booking_confirmation_sms"
   | "booking_reminder_client_sms"
+  // The visit's own day, about two hours before (src/lib/same-day-text.ts).
+  | "same_day_reminder_sms"
   | "booking_assignment_sms"
   | "booking_rescheduled_sms"
   | "booking_cancelled_sms"
@@ -131,6 +134,7 @@ const VALID_AUTOMATION_KEYS = new Set<AutomationKey>([
   "gbp_review_request",
   "booking_confirmation_sms",
   "booking_reminder_client_sms",
+  "same_day_reminder_sms",
   "booking_assignment_sms",
   "booking_rescheduled_sms",
   "booking_cancelled_sms",
@@ -266,12 +270,7 @@ export async function setClientNotificationPrefsAction(formData: FormData) {
 
   // Advanced per-message mutes (JSON array of event ids) + disclosure flag,
   // both whitelisted server-side.
-  const VALID_EVENTS = new Set([
-    "confirmation", "reminder", "rescheduled", "cancelled",
-    "invoice_send", "overdue_reminder", "payment_receipt",
-    "review_request", "gbp_review_request", "rebooking_prompt",
-    "estimate_followup",
-  ]);
+  const VALID_EVENTS = new Set<string>(NOTIFICATION_EVENTS.map((e) => e.id));
   try {
     const rawMuted = JSON.parse(String(formData.get("muted_events") ?? "[]"));
     if (Array.isArray(rawMuted)) {
@@ -453,6 +452,42 @@ export async function updateClockOutThresholdsAction(
       ...(current["shift_clock_out_reminder"] ?? {}),
       grace_minutes: requested.graceMinutes,
       reminder_interval_minutes: requested.reminderIntervalMinutes,
+    },
+  }));
+  if (!saved.ok) return { ok: false, error: saved.error };
+
+  revalidatePath("/app/settings", "layout");
+  return { ok: true };
+}
+
+/**
+ * When the same-day reminder text goes out (src/lib/same-day-text.ts). Kept
+ * beside `enabled` in automation_settings.same_day_reminder_sms, like the
+ * clock-out thresholds above. Anything that isn't one of the offered choices
+ * falls back to the default, so a crafted post can't text people at 3 AM.
+ */
+export async function updateSameDayTextAction(
+  formData: FormData,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const { membership } = await getActionContext();
+  if (!["owner", "admin"].includes(membership.role)) {
+    return { ok: false, error: "You don't have permission to change this." };
+  }
+
+  const { resolveSameDayTextSettings, SAME_DAY_TEXT_KEY } = await import("@/lib/same-day-text");
+  const requested = resolveSameDayTextSettings({
+    [SAME_DAY_TEXT_KEY]: {
+      lead_minutes: Number(formData.get("lead_minutes")),
+      quiet_until_hour: Number(formData.get("quiet_until_hour")),
+    },
+  });
+
+  const saved = await updateAutomationSettings(membership.organization_id, (current) => ({
+    ...current,
+    [SAME_DAY_TEXT_KEY]: {
+      ...(current[SAME_DAY_TEXT_KEY] ?? {}),
+      lead_minutes: requested.leadMinutes,
+      quiet_until_hour: requested.quietUntilHour,
     },
   }));
   if (!saved.ok) return { ok: false, error: saved.error };

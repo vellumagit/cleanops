@@ -788,6 +788,7 @@ export type Database = {
           rescheduled_email_sent_at: string | null
           review_request_sent_at: string | null
           review_token: string | null
+          same_day_text_for: string | null
           scheduled_at: string
           series_id: string | null
           service_type: Database["public"]["Enums"]["service_type"]
@@ -820,6 +821,7 @@ export type Database = {
           rescheduled_email_sent_at?: string | null
           review_request_sent_at?: string | null
           review_token?: string | null
+          same_day_text_for?: string | null
           scheduled_at: string
           series_id?: string | null
           service_type: Database["public"]["Enums"]["service_type"]
@@ -852,6 +854,7 @@ export type Database = {
           rescheduled_email_sent_at?: string | null
           review_request_sent_at?: string | null
           review_token?: string | null
+          same_day_text_for?: string | null
           scheduled_at?: string
           series_id?: string | null
           service_type?: Database["public"]["Enums"]["service_type"]

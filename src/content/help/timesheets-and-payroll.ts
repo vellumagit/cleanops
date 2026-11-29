@@ -43,12 +43,13 @@ Each person shows their hours and **Earned**: their minutes at the rate stamped 
 
 ### Flagged shifts
 
-Two kinds of shift are flagged, and a banner at the top counts them:
+Three kinds of shift are flagged, and a banner at the top counts them:
 
 - **REVIEW** (amber): nobody clocked out, so the system closed the shift itself (see *Crew pay and booked hours*, below). These hours are the system's guess. **Payroll won't prepare a period while a REVIEW shift in it is unconfirmed.**
 - **+time** (orange): the shift ran past the time allotted to that person on the job. Not necessarily wrong, just not yet confirmed. These don't block payroll.
+- **6.2 km away** (orange, beside the clock-out): the person clocked out a kilometre or more from the job, so they may have driven off without clocking out. Sollos learns where an address is from where people clock in there; until it has seen a few visits, it measures from that shift's own clock-in. Nothing changes the hours, and these don't block payroll. A shift with no location, or one already in a pay run, isn't flagged.
 
-**Show only these** filters the table to flagged rows. If a flagged row's hours are right, press **Looks good**: it clears both kinds of flag without changing the minutes. Otherwise open the entry and correct it; on a capped shift, **Use expected end** fills in when it was due to end. Saving an edit clears the flag too.
+**Show only these** filters the table to flagged rows. If a flagged row's hours are right, press **Looks good**: it clears every flag on it without changing the minutes. Otherwise open the entry and correct it; on a capped shift, **Use expected end** fills in when it was due to end. Saving an edit clears the flag too.
 
 ### Open shifts
 

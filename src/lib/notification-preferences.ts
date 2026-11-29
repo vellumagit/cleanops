@@ -51,6 +51,7 @@ export type ContactOverrides = Partial<
 export type NotificationEvent =
   | "confirmation"
   | "reminder"
+  | "same_day_reminder"
   | "rescheduled"
   | "cancelled"
   | "invoice_send"
@@ -77,6 +78,7 @@ export const NOTIFICATION_EVENTS: ReadonlyArray<{
 }> = [
   { id: "confirmation", label: "Booking confirmation", category: "booking", channels: ["email", "sms"] },
   { id: "reminder", label: "24-hour reminder", category: "booking", channels: ["email", "sms"] },
+  { id: "same_day_reminder", label: "Same-day reminder text", category: "booking", channels: ["sms"] },
   { id: "rescheduled", label: "Reschedule notice", category: "booking", channels: ["email", "sms"] },
   { id: "cancelled", label: "Cancellation notice", category: "booking", channels: ["email", "sms"] },
   { id: "invoice_send", label: "Invoice delivery", category: "billing", channels: ["email", "sms"] },
@@ -283,6 +285,7 @@ export const AUTOMATION_CATEGORY: Record<string, NotificationCategory> = {
   booking_confirmation_sms: "booking",
   booking_reminder_client_email: "booking",
   booking_reminder_client_sms: "booking",
+  same_day_reminder_sms: "booking",
   booking_rescheduled_email: "booking",
   booking_rescheduled_sms: "booking",
   booking_cancelled_email: "booking",

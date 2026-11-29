@@ -76,7 +76,7 @@ A saved tap older than 12 hours can't be sent. The cleaner is told to give their
 
 When a cleaner clocks in or out, the phone's location is recorded if the phone allows it. The phone asks permission the first time. If they say no, or the phone can't find a location within five seconds, the tap still goes through without one. Sollos doesn't block clocking in from somewhere other than the job.
 
-In the office, **Timesheets** shows a small pin beside the clock-in time. It opens directions from where they clocked in to the job's address, which answers "were they on site?" at a glance. The **Clock** tab and the **Profile** page both tell cleaners their location is recorded at clock-in and out.
+In the office, **Timesheets** shows a small pin beside the clock-in time. It opens directions from where they clocked in to the job's address, which answers "were they on site?" at a glance. Clocking out a kilometre or more from the job is flagged there too (see [Flagged shifts](help:timesheets-and-payroll#flagged-shifts)). The cleaner isn't stopped and the hours don't change. The **Clock** tab and the **Profile** page both tell cleaners their location is recorded at clock-in and out.
 
 ## The Clock tab
 

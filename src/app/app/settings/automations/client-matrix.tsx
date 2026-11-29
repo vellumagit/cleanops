@@ -219,7 +219,7 @@ export function ClientAutomationMatrix({
         return `${short}: ${actual.label}${actual.partial ? " ⚠" : ""}`;
       });
       return {
-        text: `Follows default · ${parts.join(" · ")}`,
+        text: `Follows default · ${parts.join(" · ")}${s.muted.length > 0 ? ` · ${s.muted.length} muted` : ""}`,
         tone: blocked ? "warn" : "muted",
       };
     }
@@ -621,9 +621,15 @@ export function ClientAutomationMatrix({
                         {s.advanced && (
                           <div className="mt-2.5 grid gap-x-6 gap-y-1 sm:grid-cols-2">
                             {NOTIFICATION_EVENTS.map((ev) => {
-                              const categoryChannel =
-                                s.overrides[ev.category] ?? "off";
-                              const categoryOff = categoryChannel === "off";
+                              // A client on the default is judged by the
+                              // default, not by custom channels they aren't
+                              // using; otherwise no message could be muted
+                              // for them.
+                              const own = s.overrides[ev.category] ?? "off";
+                              const categoryOff =
+                                s.preference === "custom" && own !== "inherit"
+                                  ? own === "off"
+                                  : orgDefault === "none";
                               const isMuted = s.muted.includes(ev.id);
                               // What will ACTUALLY go out for this one message:
                               // the resolver's answer intersected with the
@@ -651,7 +657,9 @@ export function ClientAutomationMatrix({
                                       : null;
                               const blockedReason =
                                 !categoryOff && !isMuted && !actual
-                                  ? res.sms && !ev.channels.includes("sms")
+                                  ? res.email && !ev.channels.includes("email")
+                                    ? "This message is a text only — the category isn't set to Text"
+                                    : res.sms && !ev.channels.includes("sms")
                                     ? "This message is email-only — the category is set to Text"
                                     : res.sms && !smsEnabled
                                       ? "Texting isn't turned on for your business yet"

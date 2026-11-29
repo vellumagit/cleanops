@@ -28,6 +28,7 @@ import {
 } from "@/lib/format";
 import { zonedDayStartUtc, zonedYmd } from "@/lib/wall-clock";
 import { groupIntoVisits, type JobVisit } from "@/lib/job-visits";
+import { formatDistance, type FarClockOut } from "@/lib/punch-distance";
 import { cn } from "@/lib/utils";
 import type {
   TimesheetEntry,
@@ -60,7 +61,34 @@ const noClockOnServer = () => null;
 type Visit = JobVisit<TimesheetEntry>;
 
 function isFlagged(v: Visit): boolean {
-  return v.needs_review || v.over_allotted_minutes > 0;
+  return v.needs_review || v.over_allotted_minutes > 0 || farOf(v) !== null;
+}
+
+/** The furthest of a visit's clock-outs from the job, if any was far. */
+function farOf(v: Visit): FarClockOut | null {
+  let worst: FarClockOut | null = null;
+  for (const e of v.entries) {
+    if (e.far_clock_out && (!worst || e.far_clock_out.km > worst.km)) worst = e.far_clock_out;
+  }
+  return worst;
+}
+
+/** "6.2 km away", beside a clock-out that happened somewhere else. */
+function FarBadge({ far, unit }: { far: FarClockOut | null; unit: "km" | "mi" }) {
+  if (!far) return null;
+  const distance = formatDistance(far.km, unit);
+  return (
+    <span
+      title={
+        far.from === "job"
+          ? `Clocked out ${distance} from where people usually clock in for this job. They may have left without clocking out: check the end time.`
+          : `Clocked out ${distance} from where they clocked in. They may have left without clocking out: check the end time.`
+      }
+      className="whitespace-nowrap rounded-full bg-orange-100 px-1.5 py-0.5 text-[9px] font-semibold text-orange-800 dark:bg-orange-950/40 dark:text-orange-300"
+    >
+      {distance} away
+    </span>
+  );
 }
 
 type EmpSummary = {
@@ -412,6 +440,7 @@ function VisitCard({
   visit: v,
   showEmployee,
   orgTz,
+  distanceUnit,
   expanded,
   onToggleExpand,
   selectedIds,
@@ -438,7 +467,7 @@ function VisitCard({
         allSelected && "bg-muted/40",
         v.needs_review
           ? "border-l-4 border-l-amber-500 bg-amber-50/70 dark:bg-amber-950/20"
-          : v.over_allotted_minutes > 0 &&
+          : flagged &&
               "border-l-4 border-l-orange-300 bg-orange-50/40 dark:border-l-orange-800 dark:bg-orange-950/10",
       )}
     >
@@ -491,6 +520,7 @@ function VisitCard({
                 +{formatDurationMinutes(v.over_allotted_minutes)}
               </span>
             )}
+            <FarBadge far={farOf(v)} unit={distanceUnit} />
           </div>
           {single?.attach_suggestion && (
             <button
@@ -558,6 +588,7 @@ function VisitCard({
                       Clock-in {i + 1} of {v.punch_count}
                       {e.is_manual && <ManualBadge />}
                       {e.needs_review && <ReviewBadge autoClosed={e.auto_closed} />}
+                      <FarBadge far={e.far_clock_out} unit={distanceUnit} />
                     </div>
                   </div>
                   <div className="text-right tabular-nums">
@@ -596,6 +627,7 @@ function VisitRows({
   visit: v,
   showEmployee,
   orgTz,
+  distanceUnit,
   expanded,
   onToggleExpand,
   selectedIds,
@@ -610,6 +642,7 @@ function VisitRows({
   visit: Visit;
   showEmployee: boolean;
   orgTz: string;
+  distanceUnit: "km" | "mi";
   expanded: boolean;
   onToggleExpand: () => void;
   selectedIds: Set<string>;
@@ -641,7 +674,7 @@ function VisitRows({
           allSelected && "bg-muted/40",
           v.needs_review
             ? "border-l-4 border-l-amber-500 bg-amber-50/70 dark:bg-amber-950/20"
-            : v.over_allotted_minutes > 0 &&
+            : flagged &&
                 "border-l-4 border-l-orange-300 bg-orange-50/40 dark:border-l-orange-800 dark:bg-orange-950/10",
         )}
       >
@@ -706,7 +739,7 @@ function VisitRows({
               In progress
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1.5">
+            <span className="inline-flex flex-wrap items-center gap-1.5">
               {formatDateTime(v.clock_out_at, orgTz)}
               <PunchPin
                 lat={last.clock_out_lat}
@@ -714,6 +747,7 @@ function VisitRows({
                 jobAddress={last.booking_address}
                 label="out"
               />
+              <FarBadge far={farOf(v)} unit={distanceUnit} />
             </span>
           )}
         </td>
@@ -836,7 +870,7 @@ function VisitRows({
                   In progress
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1.5">
+                <span className="inline-flex flex-wrap items-center gap-1.5">
                   {formatDateTime(e.clock_out_at, orgTz)}
                   <PunchPin
                     lat={e.clock_out_lat}
@@ -844,6 +878,7 @@ function VisitRows({
                     jobAddress={e.booking_address}
                     label="out"
                   />
+                  <FarBadge far={e.far_clock_out} unit={distanceUnit} />
                 </span>
               )}
             </td>
@@ -882,6 +917,7 @@ export function TimesheetsView({
   bookings,
   openShifts,
   orgTz,
+  distanceUnit,
   from,
   to,
 }: {
@@ -891,6 +927,7 @@ export function TimesheetsView({
   bookings: BookingOption[];
   openShifts: OpenShift[];
   orgTz: string;
+  distanceUnit: "km" | "mi";
   from: string;
   to: string;
 }) {
@@ -1160,6 +1197,7 @@ export function TimesheetsView({
     visit: v,
     showEmployee,
     orgTz,
+    distanceUnit,
     expanded: openVisits.has(v.key),
     onToggleExpand: () => toggleVisit(v.key),
     selectedIds,
@@ -1266,6 +1304,7 @@ export function TimesheetsView({
         const overCount = flagged.filter(
           (e) => !e.needs_review && e.over_allotted_minutes > 0,
         ).length;
+        const farCount = flagged.filter((v) => farOf(v) !== null).length;
         return (
           <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 dark:border-amber-900/40 dark:bg-amber-950/30">
             <div className="flex items-start gap-3">
@@ -1294,6 +1333,17 @@ export function TimesheetsView({
                       <span className="font-semibold">+time</span> tag) —
                       that&rsquo;s not automatically wrong, it just hasn&rsquo;t
                       been confirmed.{" "}
+                    </>
+                  )}
+                  {farCount > 0 && (
+                    <>
+                      <span className="font-medium">{farCount}</span>{" "}
+                      {farCount === 1 ? "was" : "were"} clocked out away from
+                      the job (orange{" "}
+                      <span className="font-semibold">
+                        {distanceUnit} away
+                      </span>{" "}
+                      tag) — check the end time.{" "}
                     </>
                   )}
                   Confirm or correct each one — everything counted here is
@@ -1852,6 +1902,7 @@ export function TimesheetsView({
                               visit={v}
                               showEmployee={false}
                               orgTz={orgTz}
+                              distanceUnit={distanceUnit}
                               expanded={openVisits.has(v.key)}
                               onToggleExpand={() => toggleVisit(v.key)}
                               selectedIds={selectedIds}
@@ -1938,6 +1989,7 @@ export function TimesheetsView({
                     visit={v}
                     showEmployee={true}
                     orgTz={orgTz}
+                    distanceUnit={distanceUnit}
                     expanded={openVisits.has(v.key)}
                     onToggleExpand={() => toggleVisit(v.key)}
                     selectedIds={selectedIds}

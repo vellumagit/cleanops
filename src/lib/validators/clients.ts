@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { optionalText, requiredText } from "./common";
+import { NOTIFICATION_EVENTS } from "@/lib/notification-preferences";
 import { noCardNumber, CARD_DETECTED_MESSAGE } from "@/lib/card-detection";
 
 export const PreferredContactEnum = z.enum(["phone", "email", "sms"]);
@@ -103,12 +104,7 @@ export const ClientSchema = z.object({
       if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
       const categories = ["booking", "billing", "growth"] as const;
       const channels = ["off", "email", "sms", "both", "inherit"];
-      const events = [
-        "confirmation", "reminder", "rescheduled", "cancelled",
-        "invoice_send", "overdue_reminder", "payment_receipt",
-        "review_request", "gbp_review_request", "rebooking_prompt",
-        "estimate_followup",
-      ];
+      const events: string[] = NOTIFICATION_EVENTS.map((e) => e.id);
       const out: Record<string, unknown> = {};
       for (const cat of categories) {
         const v = (raw as Record<string, unknown>)[cat];

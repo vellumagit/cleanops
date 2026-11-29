@@ -189,6 +189,10 @@
       "schedule": "*/30 * * * *"
     },
     {
+      "path": "/api/cron/same-day-texts",
+      "schedule": "*/15 * * * *"
+    },
+    {
       "path": "/api/cron/sage-reconcile",
       "schedule": "30 */4 * * *"
     },

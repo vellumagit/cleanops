@@ -136,6 +136,7 @@ feedback item) · Test = automated coverage exists · Help = article covers it.
 | A | upcoming-jobs hourly | | | |
 | A | employee-daily-schedule, employee-weekly-schedule | | | |
 | A | booking-reminders-client | | | |
+| A | same-day-texts */15: text clients the day of the visit (quiet hours, once per start time) | | | |
 | A | extend-series, rederive-times | | | |
 | A | member-calendar-reconcile, org-calendar-reconcile, gcal-prune | | | |
 | A | invoice-auto-send, invoice-overdue, invoice-review-digest | | | |

@@ -96,6 +96,10 @@ A company that wants nothing sent to unconfigured clients sets the house default
 - **24-hour booking reminder to client** — email roughly 24 hours before the visit with the service, time and address. Once per booking.
 - **24-hour booking reminder text** — sent alongside the email: the text gets noticed, the email carries the details.
 
+**The day of the visit**
+
+- **Same-day reminder text** — a short text a couple of hours before the visit: *"Hi, this is [your company] checking in. Your clean is scheduled for 10:00 AM today. See you then!"* Choose how long before (1 to 4 hours, normally 2) and the earliest time it may go out (normally 8:00 AM); nothing is sent after 9:00 PM. A text due too early waits until then, so a 9:00 AM visit is texted at 8:00. It's skipped when that leaves less than 40 minutes, so an 8:00 AM visit gets the day-before reminder only. Sent once per visit, and again only if the visit moves. Skipped for a visit booked after the text would have gone out. To leave one client out, open them under **Per-client control**, tick **Advanced automations** and mute **Same-day reminder text**.
+
 **Job done & getting paid**
 
 - **Overdue invoice reminder** — a polite reminder to the client every 7 days while an invoice is past due. Stops once it's paid.

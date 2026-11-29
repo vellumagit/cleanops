@@ -155,10 +155,9 @@ describe("resolveClientChannels — advanced per-message mutes", () => {
 });
 
 describe("channel capability — which messages exist on which channel", () => {
-  it("every event declares at least email", () => {
-    for (const ev of NOTIFICATION_EVENTS) {
-      expect(ev.channels).toContain("email");
-    }
+  it("every event can be an email, except the same-day reminder, which is a text by nature", () => {
+    const textOnly = NOTIFICATION_EVENTS.filter((ev) => !ev.channels.includes("email"));
+    expect(textOnly.map((ev) => ev.id)).toEqual(["same_day_reminder"]);
   });
   it("booking reaches both channels; billing and growth are email-only", () => {
     expect(CATEGORY_CHANNELS.booking).toEqual({ email: true, sms: true });

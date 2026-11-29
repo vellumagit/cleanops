@@ -111,6 +111,7 @@ describe.skipIf(!hasPostgrest)("the automation switches", { timeout: 120_000 }, 
       setOrgContactDefaultAction,
       applyAutomationPresetAction,
       updateClockOutThresholdsAction,
+      updateSameDayTextAction,
       setAutomationFrequencyAction,
       toggleAutomationAction,
     } = await import("@/app/app/settings/automations/actions");
@@ -132,10 +133,19 @@ describe.skipIf(!hasPostgrest)("the automation switches", { timeout: 120_000 }, 
     expect(await as(c.owner, () => updateClockOutThresholdsAction(form({ grace_minutes: "90", reminder_interval_minutes: "30" })))).toEqual({ ok: true });
     expect((await settings(c.org)).s.shift_clock_out_reminder).toMatchObject({ grace_minutes: 90, reminder_interval_minutes: 30 });
 
+    // The same-day text: its switch, then its times. A time not on offer
+    // falls back to the default and the switch stays on.
+    await as(c.owner, () => toggleAutomationAction(form({ key: "same_day_reminder_sms", enabled: "true" })));
+    expect(await as(c.owner, () => updateSameDayTextAction(form({ lead_minutes: "180", quiet_until_hour: "9" })))).toEqual({ ok: true });
+    expect((await settings(c.org)).s.same_day_reminder_sms).toEqual({ enabled: true, lead_minutes: 180, quiet_until_hour: 9 });
+    expect(await as(c.owner, () => updateSameDayTextAction(form({ lead_minutes: "9999", quiet_until_hour: "2" })))).toEqual({ ok: true });
+    expect((await settings(c.org)).s.same_day_reminder_sms).toEqual({ enabled: true, lead_minutes: 120, quiet_until_hour: 8 });
+
     await as(c.owner, () => setAutomationFrequencyAction(form({ key: "rebooking_prompt_email", frequency: "yearly" })));
     expect((await settings(c.org)).s.rebooking_prompt_email).toMatchObject({ frequency: "yearly" });
 
     const before = await settings(c.org);
+    await as(c.manager, () => updateSameDayTextAction(form({ lead_minutes: "60", quiet_until_hour: "7" })));
     await as(c.manager, () => toggleAutomationAction(form({ key: "weekly_ops_digest", enabled: "true" })));
     await as(c.manager, () => toggleAutomationsMasterAction(form({ enabled: "false" })));
     expect(await as(c.manager, () => updateClockOutThresholdsAction(form({ grace_minutes: "5", reminder_interval_minutes: "5" })))).toEqual({

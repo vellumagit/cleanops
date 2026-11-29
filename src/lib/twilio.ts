@@ -356,6 +356,29 @@ export function composeBookingReminderSms(args: {
 }
 
 /**
+ * A couple of hours before the visit: "Hi, this is Velluma checking in. Your
+ * clean is scheduled for 10:00 AM today. See you then!" Kept to plain
+ * characters so it costs one text segment, not two: newer runtimes put a
+ * narrow no-break space before AM/PM, which alone would double the price.
+ */
+export function composeSameDayReminderSms(args: {
+  orgName: string;
+  scheduledAt: string;
+  /** IANA org timezone. Without it the server (UTC) tz leaks in. */
+  tz: string;
+}): string {
+  const time = new Date(args.scheduledAt)
+    .toLocaleTimeString("en-US", {
+      hour: "numeric",
+      minute: "2-digit",
+      timeZone: args.tz,
+    })
+    .replace(/\s/g, " ");
+  // TCPA / A2P 10DLC opt-out disclosure (see composeBookingConfirmationSms).
+  return `Hi, this is ${args.orgName} checking in. Your clean is scheduled for ${time} today. See you then! Reply STOP to opt out.`;
+}
+
+/**
  * Confirmation SMS to a freelancer right after they claim a shift — gives them
  * the essentials in their texts (not just the ephemeral claim page) plus a link
  * back to the full details (address, map, client phone). B2B/transactional

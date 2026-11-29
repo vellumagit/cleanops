@@ -1,3 +1,5 @@
+import type { FarClockOut } from "@/lib/punch-distance";
+
 export type TimesheetEntry = {
   id: string;
   employee_id: string;
@@ -34,6 +36,10 @@ export type TimesheetEntry = {
   clock_in_lng: number | null;
   clock_out_lat: number | null;
   clock_out_lng: number | null;
+  /** They clocked out this far from the job (src/lib/punch-distance.ts).
+   *  Null when near, unknown, already confirmed by the office, or inside a
+   *  pay run, where nothing can be changed any more. */
+  far_clock_out: FarClockOut | null;
   // Analysis
   punctuality: "early" | "on_time" | "late" | null;
   punctuality_minutes: number;

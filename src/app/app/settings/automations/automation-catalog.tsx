@@ -9,6 +9,7 @@ import {
   Receipt,
   FileText,
   CalendarPlus,
+  Sun,
 } from "lucide-react";
 import { SubmitButton } from "@/components/submit-button";
 import {
@@ -23,7 +24,9 @@ import {
   REBOOKING_FREQUENCY_OPTIONS,
   rebookingGapDays,
 } from "@/lib/review-cadence";
+import { resolveSameDayTextSettings, SAME_DAY_TEXT_KEY } from "@/lib/same-day-text";
 import { AutomationFrequencySelect } from "./review-frequency-select";
+import { SameDayTextControls } from "./same-day-text-controls";
 import {
   toggleAutomationAction,
   toggleAutomationsMasterAction,
@@ -240,6 +243,21 @@ export const STAGES: Stage[] = [
         description:
           "Texts the client roughly 24 hours before their booking. Sent alongside the email reminder — the text gets the nudge noticed; the email carries the address and details.",
         trigger: "Daily cron, ~18:00 UTC",
+      },
+    ],
+  },
+  {
+    id: "dayof",
+    label: "The day of the visit",
+    outcome: "The client hears from you again a couple of hours before you arrive.",
+    icon: Sun,
+    automations: [
+      {
+        key: "same_day_reminder_sms",
+        title: "Same-day reminder text",
+        description:
+          "Texts the client on the day: \"Hi, this is [your company] checking in. Your clean is scheduled for 10:00 AM today. See you then!\" Sent once per visit, and again only if the visit moves. Goes to clients who have opted in to texts and get booking updates by text.",
+        trigger: "Before each confirmed visit",
       },
     ],
   },
@@ -550,6 +568,9 @@ export function AutomationStageList({
                           </SubmitButton>
                         </form>
                       </div>
+                      {a.key === SAME_DAY_TEXT_KEY && on && (
+                        <SameDayTextControls {...resolveSameDayTextSettings(settings)} />
+                      )}
                       {timing && on && (
                         <ThresholdInline spec={timing} value={thresholds[timing.field]} />
                       )}

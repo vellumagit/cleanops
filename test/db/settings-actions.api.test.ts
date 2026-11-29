@@ -416,14 +416,14 @@ describe.skipIf(!hasPostgrest)("Settings → Automations: one client's messages"
           override_booking: "email",
           override_billing: "off",
           override_growth: "carrier-pigeon",
-          muted_events: JSON.stringify(["reminder", "drop table", "review_request"]),
+          muted_events: JSON.stringify(["reminder", "same_day_reminder", "drop table", "review_request"]),
           advanced: "true",
         }),
       ),
     );
     expect(await prefs(client)).toEqual({
       contact_preference: "custom",
-      contact_overrides: { booking: "email", billing: "off", muted_events: ["reminder", "review_request"], advanced: true },
+      contact_overrides: { booking: "email", billing: "off", muted_events: ["reminder", "same_day_reminder", "review_request"], advanced: true },
     });
 
     await as(c.owner, () => automations.setClientNotificationPrefsAction(form({ client_id: client, contact_preference: "do_not_contact", muted_events: "{not json" })));
