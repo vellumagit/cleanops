@@ -64,14 +64,14 @@ export const metadata: Metadata = {
     description:
       "Bookings, scheduling, invoicing, team chat, on-call subcontractor bench, and field tools — all in one place.",
     url: SITE_URL,
-    // OG image auto-generated from src/app/opengraph-image.tsx
+    // OG image: src/app/opengraph-image.png, drawn by docs/link-preview
   },
   twitter: {
     card: "summary_large_image",
     title: "Sollos 3 — Operations software for cleaning companies",
     description:
       "Bookings, scheduling, invoicing, team chat, on-call subcontractor bench, and field tools — all in one place.",
-    // Twitter image auto-generated from opengraph-image.tsx fallback
+    // Twitter falls back to the same opengraph-image.png
   },
   other: {
     "mobile-web-app-capable": "yes",
