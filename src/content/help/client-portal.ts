@@ -79,7 +79,7 @@ Each service in **Services on your page** also shows its length and takes a numb
 - **Yes, and I confirm each one**: a visitor picks a time and the visit is saved as **Pending**. The time is held, so nobody else can take it, and the visitor is emailed that it isn't confirmed yet.
 - **Yes, booked straight away**: the visit is saved as **Confirmed** and the visitor gets a confirmation. You can set how many a week go through this way: see *A limit on bookings a week* below.
 
-With either "Yes", your page gains a **Book a clean** button. It asks one thing a screen: what they'd like, which day, what time, then the address and their name and email. Only services that are ticked to show and have a length can be booked this way. If nobody is ticked to take online bookings, or no hours are saved, there are no times to pick.
+With either "Yes", your page leads with one big **Book a clean** button. Beneath it are two smaller ones: **Request a date**, which opens the request form for someone who can't see a time that suits, and **See my cleans**. Book a clean asks one thing a screen: what they'd like, which day, what time, then the address and their name and email. Only services that are ticked to show and have a length can be booked this way. If nobody is ticked to take online bookings, or no hours are saved, there are no times to pick.
 
 What a booking does:
 
@@ -107,7 +107,7 @@ It sits on top of your cleaners' free time: a time is still only offered when en
 
 If two people press the same time at the same moment and there's only room for one, whoever pressed first gets it and the other is shown the times still open.
 
-**Ask for a clean** is a short form: what they'd like, a day and time of day that suit them, the address, and their name, email and phone. It asks; it doesn't book. When someone sends it:
+**Ask for a clean** (called **Request a date** on a page that takes bookings) is a short form: what they'd like, a day and time of day that suit them, the address, and their name, email and phone. It asks; it doesn't book. When someone sends it:
 
 - It lands on your [Requests](/app/bookings/requests) page, and owners, admins, and managers get a "New booking request" notification. The owner is emailed too.
 - Someone new is added to your **Leads**. If the email is already on a client's profile, the request goes on that client's record.

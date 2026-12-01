@@ -8,14 +8,17 @@ import { formatCurrencyCents } from "@/lib/format";
 import { brandButtonColors } from "@/lib/readable-on";
 import { AskForm } from "./ask-form";
 import { EmbedBridge } from "./embed-bridge";
+import { OtherWays } from "./other-ways";
 
 export const dynamic = "force-dynamic";
 
 /**
  * A cleaning company's own page: sollos3.com/book/<name>.
  *
- * It is the company's, not Sollos's: their logo, colour and words. Two
- * things to do, each one big button: ask for a clean, or see your cleans.
+ * It is the company's, not Sollos's: their logo, colour and words. Where
+ * the company takes bookings it leads with one big button, "Book a clean",
+ * with "Request a date" and "See my cleans" beneath it; the request form
+ * opens when asked for. Where it only takes requests, the form is the page.
  * Built to the client screens' rules (docs/online-booking-roadmap.md).
  *
  * A name nobody has claimed, and a draft opened by anyone but that
@@ -67,6 +70,29 @@ export default async function BookingPage({ params, searchParams }: Props) {
   // something on the page with a length to book.
   const canBook = page.time_booking !== "off" && services.some(canBookTime);
 
+  // The request form. On a page that only takes requests it is the page;
+  // where a visitor can book a time it waits behind "Request a date".
+  const askSection = (
+    <section id="ask" className={`${canBook ? "mt-6 border-t border-border pt-6" : "mt-8"} scroll-mt-6`} aria-labelledby="ask-heading">
+      <h2 id="ask-heading" className="text-xl font-semibold">
+        {canBook ? "Request a date" : "Ask for a clean"}
+      </h2>
+      <p className="mb-4 mt-1 text-base text-muted-foreground">
+        {canBook
+          ? "Want a day that isn't open, or something that isn't listed? Tell us, and we'll get back to you with a time and a price."
+          : "Tell us what you need. We'll get back to you with a time and a price."}
+      </p>
+      <AskForm
+        slug={page.slug}
+        companyName={company.name}
+        services={services.map((s) => ({ id: s.id, name: s.name }))}
+        button={button}
+        turnstileSiteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? null}
+        disabledReason={preview ? "This is a preview, so the form is switched off. Publish your page and it will take requests." : null}
+      />
+    </section>
+  );
+
   return (
     <Frame embed={embed}>
       {preview && (
@@ -87,36 +113,39 @@ export default async function BookingPage({ params, searchParams }: Props) {
       <h1 className="mt-6 text-balance text-3xl font-bold tracking-tight">{page.headline || company.name}</h1>
       {page.intro && <p className="mt-3 whitespace-pre-line text-base text-muted-foreground">{page.intro}</p>}
 
-      {canBook && (
-        <Link
-          href={`/book/${page.slug}/time${embed ? "?embed=1" : ""}`}
-          style={{ ...button, borderWidth: 1, borderStyle: "solid" }}
-          className="mt-6 flex min-h-14 items-center justify-center rounded-xl px-5 text-lg font-semibold transition-opacity hover:opacity-90"
-        >
-          Book a clean
-        </Link>
+      {canBook ? (
+        <>
+          <Link
+            href={`/book/${page.slug}/time${embed ? "?embed=1" : ""}`}
+            style={{ ...button, borderWidth: 1, borderStyle: "solid" }}
+            className="mt-6 flex min-h-16 items-center justify-center rounded-xl px-5 text-xl font-semibold transition-opacity hover:opacity-90"
+          >
+            Book a clean
+          </Link>
+          <p className="mt-2 text-center text-sm text-muted-foreground">Pick a day and a time that&rsquo;s open.</p>
+          <OtherWays embed={embed}>{askSection}</OtherWays>
+        </>
+      ) : (
+        <>
+          <div className="mt-6 grid gap-3 sm:grid-cols-2">
+            <a
+              href="#ask"
+              style={{ ...button, borderWidth: 1, borderStyle: "solid" }}
+              className="flex min-h-14 items-center justify-center rounded-xl px-5 text-lg font-semibold transition-opacity hover:opacity-90"
+            >
+              Ask for a clean
+            </a>
+            <Link
+              href="/client/login"
+              {...(embed ? { target: "_blank", rel: "noopener" } : {})}
+              className="flex min-h-14 items-center justify-center rounded-xl border border-border bg-card px-5 text-lg font-semibold transition-colors hover:bg-muted"
+            >
+              See my cleans
+            </Link>
+          </div>
+          <p className="mt-2 text-sm text-muted-foreground">Already a client? &ldquo;See my cleans&rdquo; shows your visits and invoices.</p>
+        </>
       )}
-      <div className={`${canBook ? "mt-3" : "mt-6"} grid gap-3 sm:grid-cols-2`}>
-        <a
-          href="#ask"
-          style={canBook ? undefined : { ...button, borderWidth: 1, borderStyle: "solid" }}
-          className={
-            canBook
-              ? "flex min-h-14 items-center justify-center rounded-xl border border-border bg-card px-5 text-lg font-semibold transition-colors hover:bg-muted"
-              : "flex min-h-14 items-center justify-center rounded-xl px-5 text-lg font-semibold transition-opacity hover:opacity-90"
-          }
-        >
-          Ask for a clean
-        </a>
-        <Link
-          href="/client/login"
-          {...(embed ? { target: "_blank", rel: "noopener" } : {})}
-          className="flex min-h-14 items-center justify-center rounded-xl border border-border bg-card px-5 text-lg font-semibold transition-colors hover:bg-muted"
-        >
-          See my cleans
-        </Link>
-      </div>
-      <p className="mt-2 text-sm text-muted-foreground">Already a client? &ldquo;See my cleans&rdquo; shows your visits and invoices.</p>
 
       {services.length > 0 && (
         <section className="mt-8" aria-labelledby="what-we-do">
@@ -140,24 +169,7 @@ export default async function BookingPage({ params, searchParams }: Props) {
         </section>
       )}
 
-      <section id="ask" className="mt-8 scroll-mt-6" aria-labelledby="ask-heading">
-        <h2 id="ask-heading" className="text-xl font-semibold">
-          Ask for a clean
-        </h2>
-        <p className="mb-4 mt-1 text-base text-muted-foreground">
-          {canBook
-            ? "Not sure what you need, or want something that isn't listed? Tell us, and we'll get back to you with a time and a price."
-            : "Tell us what you need. We'll get back to you with a time and a price."}
-        </p>
-        <AskForm
-          slug={page.slug}
-          companyName={company.name}
-          services={services.map((s) => ({ id: s.id, name: s.name }))}
-          button={button}
-          turnstileSiteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? null}
-          disabledReason={preview ? "This is a preview, so the form is switched off. Publish your page and it will take requests." : null}
-        />
-      </section>
+      {!canBook && askSection}
 
       {company.contact_phone && (
         <p className="mt-8 border-t border-border pt-5 text-base">

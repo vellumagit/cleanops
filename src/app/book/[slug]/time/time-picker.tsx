@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { Turnstile } from "@/components/turnstile";
 import type { BookState, TimesState } from "./actions";
+import { toCardTop } from "../embed-bridge";
 
 const empty: BookState = {};
 type Service = { id: string; name: string; length: string; price: string | null };
@@ -98,7 +99,7 @@ export function TimePicker({
   }, [state]);
   // Each step starts at the top of the card, not wherever the last one was scrolled to.
   useEffect(() => {
-    top.current?.scrollIntoView({ block: "start" });
+    toCardTop(top.current);
   }, [service, day, picked, state.done]);
 
   const big = "flex min-h-14 w-full items-center justify-between gap-3 rounded-xl border border-border bg-card px-5 py-3 text-left text-lg font-semibold transition-colors hover:bg-muted";

@@ -9,6 +9,8 @@
  * the page inside it, so there is never a scroll bar within a scroll bar.
  * The page tells us its height (src/app/book/[slug]/embed-bridge.tsx); we
  * believe only the frame we made, from the address we loaded it from.
+ * It also tells us when the visitor moves to another step, so the website
+ * can keep the top of the booking page in view.
  *
  * Plain old JavaScript on purpose: it runs on whatever the company's website
  * builder is.
@@ -34,7 +36,18 @@
   window.addEventListener("message", function (event) {
     if (event.origin !== origin || event.source !== frame.contentWindow) return;
     var data = event.data;
-    if (!data || data.type !== "sollos:height" || typeof data.height !== "number") return;
-    if (data.height > 0 && data.height < 20000) frame.style.height = Math.ceil(data.height) + "px";
+    if (!data) return;
+    if (data.type === "sollos:height" && typeof data.height === "number") {
+      if (data.height > 0 && data.height < 20000) frame.style.height = Math.ceil(data.height) + "px";
+      return;
+    }
+    // The visitor moved to another step. If they had scrolled past the top
+    // of the booking page, bring its top back: the new step may be far
+    // shorter, and they would be left looking at whatever comes after it.
+    // Never when the top is on screen or below it: that would move a website
+    // whose visitor hasn't reached the booking page yet.
+    if (data.type === "sollos:top" && frame.getBoundingClientRect().top < 0) {
+      frame.scrollIntoView({ block: "start" });
+    }
   });
 })();

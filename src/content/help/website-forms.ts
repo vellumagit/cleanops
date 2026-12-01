@@ -106,7 +106,7 @@ You can also pick **Instagram**, **Facebook**, **TikTok** or **WhatsApp** as the
 
 ## Common questions
 
-**Do I get a form to embed on my site?** No. Sollos doesn't host the form. Your website keeps its own form and sends submissions to your intake address.
+**Do I get a form to embed on my site?** Not for these: your website keeps its own estimate and contact forms and sends submissions to your intake address. Your booking page is different. It can sit inside your website, or behind a button: see [Putting it on your website](help:client-portal#putting-it-on-your-website).
 
 **Submissions stopped arriving.** Check the form shows **Active** on Settings → Website & lead forms. If someone pressed **Regenerate URL**, your website still has the old address. Copy the new one into your form.
 

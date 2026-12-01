@@ -156,6 +156,125 @@ describe("the booking page on a company's own website", () => {
     }
   });
 
+  /**
+   * Brian, 2026-12-01, with the page on a test website: it didn't lead with
+   * booking, a tinted box showed round it, the wheel did nothing to the
+   * website while over it, and a click left him somewhere else on the page.
+   */
+  it("a page that takes bookings leads with Book a clean, sits clean on the website, scrolls with it, and keeps its top in view between steps", async () => {
+    const c = await company(stack, "EmbedBook");
+    const sql = stack.api.sql;
+    const slug = `embedbook-${Date.now().toString(36)}`;
+    const hours = Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [d, [{ start: "09:00", end: "17:00" }]]));
+    await sql(
+      "insert into public.booking_pages (organization_id, slug, status, headline, time_booking, opening_hours, slot_step_minutes) values ($1, $2, 'published', 'Sparkling homes, every time', 'instant', $3::jsonb, 60)",
+      [c.org, slug, JSON.stringify(hours)],
+    );
+    await sql("update public.service_types set show_on_booking_page = true, booking_page_price = 'fixed' where organization_id = $1 and name = 'Standard clean'", [c.org]);
+    await sql("update public.memberships set takes_online_bookings = true where id = $1", [c.anna.membershipId]);
+
+    // A website with plenty above and below the booking page, on a colour of its own.
+    const filler = (id: string) => `<div id="${id}" style="height:1400px">Bright Homes: why choose us</div>`;
+    const websiteUrl = await companyWebsite(
+      `<style>body{background:rgb(250, 240, 230)}</style>${filler("above")}<div id="booking">${bookingEmbedHtml(stack.base, slug)}</div>${filler("below")}`,
+    );
+
+    const context = await stack.browser.createBrowserContext();
+    const page = await context.newPage();
+    await page.setViewport({ width: 1280, height: 800 });
+    page.setDefaultTimeout(60_000);
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(String(e)));
+    const scrollY = () => page.evaluate(() => Math.round(window.scrollY));
+    const frameTop = () => page.evaluate(() => Math.round(document.querySelector("iframe[data-sollos-booking]")!.getBoundingClientRect().top));
+    const frameHeight = () => page.evaluate(() => parseInt((document.querySelector("iframe[data-sollos-booking]") as HTMLIFrameElement).style.height, 10));
+    try {
+      await page.goto(websiteUrl, { waitUntil: "domcontentloaded" });
+      const frame = await page.waitForFrame((f) => f.url().includes(`/book/${slug}?embed=1`), { timeout: 90_000 });
+      // textContent: the frame is below the fold, and Chrome doesn't lay out a frame nobody can see.
+      await frame.waitForFunction(() => (document.body.textContent ?? "").includes("Sparkling homes, every time"), { timeout: 90_000, polling: 200 });
+      // Loading the booking page moved nothing: the visitor is still at the top of the website.
+      expect(await scrollY(), "the website stays where it was").toBe(0);
+      await page.evaluate(() => document.querySelector("#booking")!.scrollIntoView({ block: "start" }));
+      await page.waitForFunction(() => parseInt((document.querySelector("iframe[data-sollos-booking]") as HTMLIFrameElement).style.height, 10) !== 900, { polling: 200 });
+
+      // It leads with booking; the request form isn't there until asked for.
+      const text = await frameText(frame);
+      expect(text.indexOf("Book a clean")).toBeGreaterThan(-1);
+      expect(text.indexOf("Book a clean")).toBeLessThan(text.indexOf("Request a date"));
+      expect(text.indexOf("Request a date")).toBeLessThan(text.indexOf("See my cleans"));
+      expect(await frame.$("#ask-name"), "no form yet").toBeNull();
+      const short = await frameHeight();
+
+      // No box round it: the page paints nothing of its own behind the card.
+      const paint = await frame.evaluate(() => ({
+        html: getComputedStyle(document.documentElement).backgroundColor,
+        body: getComputedStyle(document.body).backgroundColor,
+        overscroll: getComputedStyle(document.documentElement).overscrollBehaviorY + "/" + getComputedStyle(document.body).overscrollBehaviorY,
+      }));
+      expect(paint).toEqual({ html: "rgba(0, 0, 0, 0)", body: "rgba(0, 0, 0, 0)", overscroll: "auto/auto" });
+
+      // The wheel, over the booking page, scrolls the website.
+      await page.evaluate(() => document.querySelector("iframe[data-sollos-booking]")!.scrollIntoView({ block: "center" }));
+      const from = await scrollY();
+      const box = await page.evaluate(() => {
+        const r = document.querySelector("iframe[data-sollos-booking]")!.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      });
+      await page.mouse.move(box.x, box.y);
+      await page.mouse.wheel({ deltaY: 300 });
+      await page.waitForFunction((y: number) => window.scrollY > y + 100, { timeout: 10_000, polling: 100 }, from).catch(() => {
+        throw new Error("the wheel over the booking page did not scroll the website");
+      });
+
+      // "Request a date" opens the form where the visitor is, and the website doesn't move.
+      const at = await scrollY();
+      const ask = await frame.waitForSelector("xpath/.//button[normalize-space()='Request a date']", { visible: true });
+      await ask!.click();
+      await frame.waitForSelector("#ask-name", { visible: true });
+      await page.waitForFunction((h: number) => parseInt((document.querySelector("iframe[data-sollos-booking]") as HTMLIFrameElement).style.height, 10) > h, { polling: 200 }, short);
+      expect(Math.abs((await scrollY()) - at), "opening the form doesn't move the website").toBeLessThanOrEqual(1);
+      if (process.env.EMBED_SHOT) await page.screenshot({ path: `${process.env.EMBED_SHOT}-form.png` });
+      // Close it again.
+      await ask!.click();
+      await frame.waitForFunction(() => !document.querySelector("#ask-name"));
+      if (process.env.EMBED_SHOT) {
+        await page.evaluate(() => document.querySelector("#booking")!.scrollIntoView({ block: "start" }));
+        await page.evaluate(() => window.scrollBy(0, -60));
+        await page.screenshot({ path: `${process.env.EMBED_SHOT}-front.png` });
+      }
+
+      // Scrolled well down, past the top of the booking page: the next step
+      // brings its top back, not whatever comes after a shorter page.
+      await ask!.click();
+      await frame.waitForSelector("#ask-name", { visible: true });
+      const book = await frame.waitForSelector("xpath/.//a[normalize-space()='Book a clean']", { visible: true });
+      await page.evaluate(() => {
+        const r = document.querySelector("iframe[data-sollos-booking]")!.getBoundingClientRect();
+        window.scrollBy(0, r.top + 40);
+      });
+      expect(await frameTop()).toBeLessThan(-30);
+      await book!.evaluate((a) => (a as HTMLElement).click());
+      await frame.waitForFunction(() => document.body.innerText.includes("Which day?"), { timeout: 90_000 });
+      await page.waitForFunction(() => Math.abs(document.querySelector("iframe[data-sollos-booking]")!.getBoundingClientRect().top) <= 1, { timeout: 10_000, polling: 100 }).catch(async () => {
+        throw new Error(`after a step the booking page's top is ${await frameTop()}px from the top of the window, not 0`);
+      });
+      // And picking a day keeps it there.
+      await frame.waitForSelector("[data-testid='open-days'] [data-day]", { visible: true });
+      await page.evaluate(() => window.scrollBy(0, 120));
+      await frame.$eval("[data-testid='open-days'] [data-day]", (b) => (b as HTMLElement).click());
+      await frame.waitForFunction(() => document.body.innerText.includes("What time?"));
+      await page.waitForFunction(() => Math.abs(document.querySelector("iframe[data-sollos-booking]")!.getBoundingClientRect().top) <= 1, { timeout: 10_000, polling: 100 });
+      if (process.env.EMBED_SHOT) await page.screenshot({ path: `${process.env.EMBED_SHOT}-times.png` });
+
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), "no sideways scroll").toBeLessThanOrEqual(1);
+      expect(page.url(), "still on the company's website").toBe(websiteUrl);
+      expect(errors).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
+
   it("only the booking pages may sit inside another site", async () => {
     const framing = async (path: string) => {
       const res = await fetch(stack.base + path, { redirect: "manual" });
