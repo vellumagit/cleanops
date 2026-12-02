@@ -66,6 +66,50 @@ export function discountProblem(
   return null;
 }
 
+/**
+ * Subtotal and tax for a parsed payload. The rate comes from the same form,
+ * and falls back to the invoice's saved rate only if the form didn't submit
+ * tax fields.
+ */
+function taxFromForm(
+  parsed: z.infer<typeof LineItemsPayloadSchema>,
+  formData: FormData,
+  savedRateBps: number | null,
+) {
+  const subtotalCents = parsed.reduce((sum, row) => {
+    return (
+      sum + Math.round((row.quantity as number) * (row.unit_price_dollars as number))
+    );
+  }, 0);
+  const rawRate = formData.get("items_tax_rate_percent");
+  const rateBps =
+    rawRate !== null
+      ? parseTaxRate(typeof rawRate === "string" ? rawRate : "")
+      : savedRateBps;
+  return computeTax(subtotalCents, { rateBps });
+}
+
+/**
+ * What the form's line items and tax will come to, WITHOUT saving anything.
+ * The invoice save needs the new total before it commits the lines, to refuse
+ * a deposit larger than the invoice (lib/invoice-deposits.ts). Null when the
+ * payload is missing or invalid: reconcileInvoiceLineItems says why.
+ */
+export function lineItemsTotalCents(
+  formData: FormData,
+  savedRateBps: number | null,
+): number | null {
+  const rawJson = formData.get("line_items_json");
+  if (!rawJson || typeof rawJson !== "string") return null;
+  try {
+    const result = LineItemsPayloadSchema.safeParse(JSON.parse(rawJson));
+    if (!result.success) return null;
+    return taxFromForm(result.data, formData, savedRateBps).totalCents;
+  } catch {
+    return null;
+  }
+}
+
 export type ReconcileResult =
   | {
       ok: true;
@@ -215,21 +259,9 @@ export async function reconcileInvoiceLineItems(
     }
   }
 
-  // Line items are the subtotal; tax comes from the same form. Falls back
-  // to the invoice's saved rate only if the form didn't submit tax fields.
-  const subtotalCents = parsed.reduce((sum, row) => {
-    return (
-      sum + Math.round((row.quantity as number) * (row.unit_price_dollars as number))
-    );
-  }, 0);
-
-  const rawRate = formData.get("items_tax_rate_percent");
+  // Line items are the subtotal; tax comes from the same form.
   const rawLabel = formData.get("items_tax_label");
-  const rateBps =
-    rawRate !== null
-      ? parseTaxRate(typeof rawRate === "string" ? rawRate : "")
-      : invoice.tax_rate_bps;
-  const tax = computeTax(subtotalCents, { rateBps });
+  const tax = taxFromForm(parsed, formData, invoice.tax_rate_bps);
   // SUBMITTED-BUT-EMPTY means the owner cleared the label, and must not
   // fall back to the saved one — blanking "GST" on a taxed invoice used to
   // write "GST" straight back onto the client-facing document. Only a field

@@ -8,7 +8,12 @@ import { getActionContext, parseForm, type ActionState } from "@/lib/actions";
 import { logAuditEvent } from "@/lib/audit";
 import { netPaidCents } from "@/lib/invoice-balance";
 import { billedRefusal, resolveBilledBookings } from "@/lib/billed-bookings";
-import { formatInvoiceNumber } from "@/lib/format";
+import { formatCurrencyCents, formatInvoiceNumber } from "@/lib/format";
+import {
+  depositProblem,
+  parseDepositRows,
+  type DepositRow,
+} from "@/lib/invoice-deposits";
 import { InvoiceSchema } from "@/lib/validators/invoices";
 import { autoInvoiceOnJobComplete } from "@/lib/automations";
 import {
@@ -95,6 +100,103 @@ async function friendlyInvoiceDbError(
   return `That booking is already billed by ${label} — a booking can only carry one live invoice. Open that invoice instead, or void it first if this is a correction.`;
 }
 
+const DEPOSIT_ROLE_REFUSAL =
+  "Only owners and admins can record payments, and a deposit is a payment. Remove the deposit row to save, or ask an owner to add it.";
+
+/**
+ * Write the form's deposit rows onto the invoice as payments
+ * (lib/invoice-deposits.ts). Called LAST, once the invoice's lines and total
+ * are saved: the payments trigger works out paid / partially paid from the
+ * amount at that moment. Returns false if a row couldn't be saved; the
+ * invoice itself is already saved by then, so the caller says so on the
+ * invoice's page instead of failing the form.
+ */
+async function recordDeposits(
+  ctx: Pick<Awaited<ReturnType<typeof getActionContext>>, "membership" | "supabase">,
+  invoice: { id: string; organization_id: string; totalCents: number; paidCents: number },
+  rows: readonly DepositRow[],
+): Promise<boolean> {
+  if (rows.length === 0) return true;
+  const { membership, supabase } = ctx;
+
+  // What was on the invoice before this save. A row matching one of these
+  // exactly (amount, method, day) is the same form posted twice, not a second
+  // deposit: the rule recordInvoicePaymentAction applies to a double-click.
+  const { data: before, error: beforeErr } = (await supabase
+    .from("invoice_payments")
+    .select("amount_cents, method, received_at")
+    .eq("invoice_id", invoice.id)) as unknown as {
+    data: Array<{ amount_cents: number; method: string; received_at: string }> | null;
+    error: { message: string } | null;
+  };
+  if (beforeErr) {
+    console.error(`[invoices] invoice ${invoice.id}: could not read payments, deposit not recorded:`, beforeErr.message);
+    return false;
+  }
+
+  let allSaved = true;
+  let paid = invoice.paidCents;
+  for (const row of rows) {
+    const receivedAtIso = localInputToUtcIso(row.receivedOn);
+    const receivedMs = new Date(receivedAtIso).getTime();
+    const already = (before ?? []).some(
+      (p) =>
+        p.amount_cents === row.amountCents &&
+        p.method === row.method &&
+        new Date(p.received_at).getTime() === receivedMs,
+    );
+    if (already) {
+      console.log(`[invoices] invoice ${invoice.id}: deposit already recorded, skipped a repeat`);
+      continue;
+    }
+
+    const { data: inserted, error } = await supabase
+      .from("invoice_payments")
+      .insert({
+        organization_id: invoice.organization_id,
+        invoice_id: invoice.id,
+        amount_cents: row.amountCents,
+        method: row.method,
+        reference: null,
+        notes: row.note,
+        received_at: receivedAtIso,
+        recorded_by: membership.id,
+      })
+      .select("id")
+      .single();
+    if (error || !inserted) {
+      console.error(`[invoices] invoice ${invoice.id}: deposit insert failed:`, error?.message);
+      allSaved = false;
+      continue;
+    }
+    paid += row.amountCents;
+
+    pushInvoicePaymentToSage(inserted.id).catch((err) =>
+      console.error("[invoices] sage deposit push failed:", err),
+    );
+    pushInvoicePaymentToQuickBooks(inserted.id).catch((err) =>
+      console.error("[invoices] quickbooks deposit push failed:", err),
+    );
+    await logAuditEvent({
+      membership,
+      action: "mark_paid",
+      entity: "invoice",
+      entity_id: invoice.id,
+      after: {
+        payment_id: inserted.id,
+        amount_cents: row.amountCents,
+        method: row.method,
+        via: "deposit",
+      },
+    });
+  }
+
+  if (paid > invoice.paidCents && paid >= invoice.totalCents) {
+    autoOnInvoicePaid(invoice.id);
+  }
+  return allSaved;
+}
+
 export async function createInvoiceAction(
   _prev: InvoiceFormState,
   formData: FormData,
@@ -103,7 +205,13 @@ export async function createInvoiceAction(
   const parsed = parseForm(InvoiceSchema, raw);
   if (!parsed.ok) return { errors: parsed.errors, values: raw };
 
+  const deposits = parseDepositRows(formData.get("deposits_json"));
+  if (!deposits.ok) return { errors: { _form: deposits.error }, values: raw };
+
   const { membership, supabase } = await getActionContext();
+  if (deposits.rows.length > 0 && !["owner", "admin"].includes(membership.role)) {
+    return { errors: { _form: DEPOSIT_ROLE_REFUSAL }, values: raw };
+  }
 
   if (!(await canCreateData(membership.organization_id))) {
     return { errors: { _form: "Your subscription has expired. Subscribe to create new invoices." }, values: raw };
@@ -138,6 +246,21 @@ export async function createInvoiceAction(
   const tax = computeTax(parsed.data.subtotal_cents, {
     rateBps: parsed.data.tax_rate_bps,
   });
+
+  // A deposit larger than the invoice is refused before anything is written.
+  if (deposits.rows.length > 0) {
+    const fromItems =
+      formData.get("totals_managed_elsewhere") === "1" && formData.get("line_items_json") != null;
+    const expectedTotal = fromItems
+      ? (await import("@/lib/invoice-line-items")).lineItemsTotalCents(formData, null)
+      : tax.totalCents;
+    const refusal =
+      expectedTotal == null
+        ? null // the lines themselves are wrong; the save below says how
+        : depositProblem(expectedTotal, 0, deposits.rows, (c) => formatCurrencyCents(c));
+    if (refusal) return { errors: { _form: refusal }, values: raw };
+  }
+
   const { data: inserted, error } = await (supabase
     .from("invoices")
     .insert({
@@ -245,6 +368,19 @@ export async function createInvoiceAction(
     },
   });
 
+  // Deposits typed on the form go on as payments, after tax and lines, so
+  // paid/partly-paid is judged on the final amount.
+  const depositsSaved = await recordDeposits(
+    { membership, supabase },
+    {
+      id: inserted.id,
+      organization_id: membership.organization_id,
+      totalCents: createdTotalCents,
+      paidCents: 0,
+    },
+    deposits.rows,
+  );
+
   if (parsed.data.booking_id) {
     // Anything the client paid before the job was invoiced moves onto this
     // invoice now — last, after tax and lines, so paid/partly-paid is judged
@@ -254,6 +390,7 @@ export async function createInvoiceAction(
 
   revalidatePath("/app/invoices");
   revalidatePath("/app");
+  if (!depositsSaved) redirect(`/app/invoices/${inserted.id}?error=deposit_failed`);
   // To the invoice itself, where it is sent and paid from. It used to land
   // on the edit form again, which read as "did that save?".
   redirectAfterSetup(formData, `/app/invoices/${inserted.id}`);
@@ -268,7 +405,13 @@ export async function updateInvoiceAction(
   const parsed = parseForm(InvoiceSchema, raw);
   if (!parsed.ok) return { errors: parsed.errors, values: raw };
 
+  const deposits = parseDepositRows(formData.get("deposits_json"));
+  if (!deposits.ok) return { errors: { _form: deposits.error }, values: raw };
+
   const { membership, supabase } = await getActionContext();
+  if (deposits.rows.length > 0 && !["owner", "admin"].includes(membership.role)) {
+    return { errors: { _form: DEPOSIT_ROLE_REFUSAL }, values: raw };
+  }
   const { data: prev } = await supabase
     .from("invoices")
     .select(
@@ -341,6 +484,35 @@ export async function updateInvoiceAction(
     ? prev?.amount_cents ?? 0
     : tax.totalCents;
 
+  // What has been paid so far. Read BEFORE the line items are committed
+  // below, because the deposit check needs it and has to come first.
+  const { data: payRows } = (await supabase
+    .from("invoice_payments")
+    .select("amount_cents, refunded_cents")
+    .eq("invoice_id", id)) as unknown as {
+    data: Array<{ amount_cents: number; refunded_cents: number | null }> | null;
+  };
+  // NET of refunds — a $100 payment with $40 refunded holds $60 against
+  // this invoice, so an edit must land it on partially_paid, not paid.
+  const totalPaid = netPaidCents(payRows ?? []);
+
+  // A deposit larger than what the invoice will have left to pay is refused
+  // here, before the reconcile below commits any rows.
+  if (deposits.rows.length > 0) {
+    const expectedTotal =
+      managedElsewhere && formData.get("line_items_json") != null
+        ? (await import("@/lib/invoice-line-items")).lineItemsTotalCents(
+            formData,
+            (prev as { tax_rate_bps?: number | null }).tax_rate_bps ?? null,
+          )
+        : effectiveTotal;
+    const refusal =
+      expectedTotal == null
+        ? null // the lines themselves are wrong; the reconcile says how
+        : depositProblem(expectedTotal, totalPaid, deposits.rows, (c) => formatCurrencyCents(c));
+    if (refusal) return { errors: { _form: refusal }, values: raw };
+  }
+
   if (managedElsewhere && formData.get("line_items_json") != null && prev) {
     const { reconcileInvoiceLineItems } = await import(
       "@/lib/invoice-line-items"
@@ -377,15 +549,7 @@ export async function updateInvoiceAction(
   // Recompute status from what's actually been paid vs the (possibly
   // edited) total. With NO payments, the form's status stands — so manual
   // "mark paid" for a cash invoice still works.
-  const { data: payRows } = (await supabase
-    .from("invoice_payments")
-    .select("amount_cents, refunded_cents")
-    .eq("invoice_id", id)) as unknown as {
-    data: Array<{ amount_cents: number; refunded_cents: number | null }> | null;
-  };
-  // NET of refunds — a $100 payment with $40 refunded holds $60 against
-  // this invoice, so an edit must land it on partially_paid, not paid.
-  const totalPaid = netPaidCents(payRows ?? []);
+  // (totalPaid is read above, before the line items are committed.)
 
   // Widen to the DB invoice_status (the form enum lacks partially_paid).
   let effectiveStatus: string = parsed.data.status;
@@ -394,7 +558,10 @@ export async function updateInvoiceAction(
     const now = new Date().toISOString();
     effectiveStatus = totalPaid >= effectiveTotal ? "paid" : "partially_paid";
     stamps = {
-      sent_at: prev?.sent_at ?? now, // a (part-)paid invoice was sent
+      // A part-paid invoice that was never sent stays unsent: it is a draft
+      // that took a deposit, and stamping it here would start overdue
+      // reminders for an invoice the client has never been shown.
+      sent_at: prev?.sent_at ?? (effectiveStatus === "paid" ? now : null),
       paid_at: effectiveStatus === "paid" ? prev?.paid_at ?? now : null,
     };
   } else {
@@ -517,10 +684,24 @@ export async function updateInvoiceAction(
     },
   });
 
+  // Deposits typed on the form go on as payments, last, once the lines and
+  // total are saved: the payments trigger then sets paid / partially paid.
+  const depositsSaved = await recordDeposits(
+    { membership, supabase },
+    {
+      id,
+      organization_id: (prev as { organization_id?: string }).organization_id as string,
+      totalCents: effectiveTotal,
+      paidCents: totalPaid,
+    },
+    deposits.rows,
+  );
+
   revalidatePath("/app/invoices");
   revalidatePath(`/app/invoices/${id}`);
   revalidatePath(`/app/invoices/${id}/edit`);
   revalidatePath("/app");
+  if (!depositsSaved) redirect(`/app/invoices/${id}?error=deposit_failed`);
   // Back where they came from — a client's page, a filtered list — and
   // failing that, the invoice they just edited. It used to land on the
   // unfiltered list of every invoice in the business, so editing one
@@ -1051,10 +1232,14 @@ export async function sendInvoiceAction(
     .eq("id", id)
     .maybeSingle();
 
+  // Only a draft becomes "sent". A draft that took a deposit is already
+  // partially_paid: it keeps that and just gets its sent date, the same rule
+  // markInvoiceSentSystem applies.
+  const becomesSent = !prev || prev.status === "draft";
   const { error } = await supabase
     .from("invoices")
     .update({
-      status: "sent",
+      ...(becomesSent ? { status: "sent" } : {}),
       sent_at: prev?.sent_at ?? new Date().toISOString(),
       // A manual send supersedes any pending auto-send — clear the schedule so
       // no stale 'scheduled' state lingers on a now-sent invoice.
@@ -1070,7 +1255,7 @@ export async function sendInvoiceAction(
     entity: "invoice",
     entity_id: id,
     before: { status: prev?.status ?? "draft" },
-    after: { status: "sent" },
+    after: { status: becomesSent ? "sent" : prev?.status, sent: true },
   });
 
   // Fire-and-forget push to Sage if the org has it connected. We don't

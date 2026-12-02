@@ -1,11 +1,15 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { Plus, Trash2, GripVertical, Tag } from "lucide-react";
+import { Plus, Trash2, GripVertical, Tag, Wallet } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { formatCurrencyCents } from "@/lib/format";
 import { computeTax, formatTaxRate, parseTaxRate } from "@/lib/invoice-tax";
+import {
+  PAYMENT_METHODS,
+  humanizePaymentMethod,
+} from "@/lib/validators/invoice-payment";
 
 /**
  * Line items as FIELDS, not a form — they live inside the one invoice
@@ -13,14 +17,21 @@ import { computeTax, formatTaxRate, parseTaxRate } from "@/lib/invoice-tax";
  * with their own "Save line items" button; Brian: "It should always be
  * one entire invoice that I'm editing.")
  *
- * Posts three hidden fields the invoice action reads:
+ * Posts four hidden fields the invoice action reads:
  *   line_items_json         — the rows
  *   items_tax_rate_percent  — tax on top of the items ("" = none)
  *   items_tax_label         — what the client sees
+ *   deposits_json           — deposit rows, saved as payments
  *
  * A discount is its own row: the amount is typed as a positive number (or
  * worked out from a percentage of the other lines) and posted as a negative
  * price. Tax is worked out on the total after it.
+ *
+ * A deposit is NOT a line: it is money the client already paid, so it must
+ * not lower the amount tax is worked out on (a $200 deposit entered as a
+ * discount took the tax on $200 off the invoice). A deposit row is saved as a
+ * payment on the invoice and comes off the balance, after tax. Once saved it
+ * lives with the invoice's payments, not here. See lib/invoice-deposits.ts.
  */
 
 type LineItem = {
@@ -58,6 +69,34 @@ function newBlank(): LineItem {
   };
 }
 
+/** A deposit already received. Saved as a payment, never as a line. */
+type Deposit = {
+  key: string;
+  label: string;
+  amountDollars: string;
+  method: (typeof PAYMENT_METHODS)[number];
+  /** YYYY-MM-DD */
+  receivedOn: string;
+};
+
+/** Browser-local today, so an evening deposit isn't dated tomorrow. */
+function todayLocal(): string {
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60_000)
+    .toISOString()
+    .slice(0, 10);
+}
+
+function newDeposit(amountDollars = ""): Deposit {
+  return {
+    key: crypto.randomUUID(),
+    label: "Deposit",
+    amountDollars,
+    method: "bank_transfer",
+    receivedOn: todayLocal(),
+  };
+}
+
 function newDiscount(): LineItem {
   return { ...newBlank(), label: "Discount", discount: true };
 }
@@ -82,12 +121,15 @@ export function LineItemsFields({
   existing,
   taxRateBps,
   taxLabel,
+  paidCents = 0,
 }: {
   existing: ExistingLineItem[];
   /** The invoice's saved tax rate (bps), so the running total matches what
    *  gets stored. Null = no tax. Reflects the LAST SAVED tax setting. */
   taxRateBps?: number | null;
   taxLabel?: string | null;
+  /** Already paid on this invoice (net of refunds), for the balance preview. */
+  paidCents?: number;
 }) {
   const [items, setItems] = useState<LineItem[]>(() => {
     if (existing.length === 0) return [newBlank()];
@@ -129,6 +171,25 @@ export function LineItemsFields({
     [],
   );
 
+  const [deposits, setDeposits] = useState<Deposit[]>([]);
+
+  const addDeposit = useCallback(() => {
+    setDeposits((prev) => [...prev, newDeposit()]);
+  }, []);
+
+  const removeDeposit = useCallback((key: string) => {
+    setDeposits((prev) => prev.filter((d) => d.key !== key));
+  }, []);
+
+  const updateDeposit = useCallback(
+    (key: string, field: keyof Deposit, value: string) => {
+      setDeposits((prev) =>
+        prev.map((d) => (d.key === key ? { ...d, [field]: value } : d)),
+      );
+    },
+    [],
+  );
+
   const [taxEnabled, setTaxEnabled] = useState<boolean>(
     Boolean(taxRateBps && taxRateBps > 0),
   );
@@ -158,6 +219,27 @@ export function LineItemsFields({
   const rateBps = taxEnabled ? parseTaxRate(rateText) : null;
   const tax = computeTax(subtotalCents, { rateBps });
 
+  // Deposits come off AFTER tax: they are payments, not a lower price.
+  const depositCents = deposits.reduce(
+    (sum, d) => sum + Math.round(toNumber(d.amountDollars) * 100),
+    0,
+  );
+  const balanceCents = tax.totalCents - paidCents - depositCents;
+
+  // A discount row someone has named "Deposit" is the mistake this exists to
+  // stop: turn it into a deposit row, amount kept, and the tax comes back.
+  const discountToDeposit = (item: LineItem) => {
+    const cents = discountCents(item);
+    setItems((prev) => {
+      const next = prev.filter((i) => i.key !== item.key);
+      return next.length === 0 ? [newBlank()] : next;
+    });
+    setDeposits((prev) => [
+      ...prev,
+      { ...newDeposit(cents > 0 ? centsToDollars(cents) : ""), label: item.label.trim() || "Deposit" },
+    ]);
+  };
+
   return (
     <div className="space-y-4">
       {/* Hidden payload — the invoice action reads these on save */}
@@ -174,6 +256,18 @@ export function LineItemsFields({
               : item.unitPriceDollars,
             sort_order: idx,
             booking_id: item.discount ? null : item.bookingId,
+          })),
+        )}
+      />
+      <input
+        type="hidden"
+        name="deposits_json"
+        value={JSON.stringify(
+          deposits.map((d) => ({
+            label: d.label,
+            amount_dollars: d.amountDollars,
+            method: d.method,
+            received_on: d.receivedOn,
           })),
         )}
       />
@@ -198,8 +292,8 @@ export function LineItemsFields({
 
         {items.map((item) =>
           item.discount ? (
+          <div key={item.key} className="space-y-1.5">
           <div
-            key={item.key}
             className="flex flex-col gap-2 rounded-md border border-emerald-300/60 bg-emerald-50/50 p-3 dark:border-emerald-800/50 dark:bg-emerald-950/20 sm:grid sm:grid-cols-[1fr_80px_110px_32px] sm:items-center sm:p-2"
           >
             <div className="flex items-center gap-2">
@@ -248,6 +342,21 @@ export function LineItemsFields({
               <Trash2 className="h-4 w-4" />
             </button>
           </div>
+          {/deposit|prepa(y|id)|paid in advance/i.test(item.label) && (
+            <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
+              A discount comes off before tax, so this lowers the tax too. If
+              it&rsquo;s money the client already paid, record it as a deposit:
+              tax stays on the full amount and it comes off the balance.{" "}
+              <button
+                type="button"
+                onClick={() => discountToDeposit(item)}
+                className="font-semibold underline underline-offset-2"
+              >
+                Make it a deposit
+              </button>
+            </p>
+          )}
+          </div>
           ) : (
           <div
             key={item.key}
@@ -292,6 +401,77 @@ export function LineItemsFields({
           </div>
           ),
         )}
+
+        {deposits.map((d) => (
+          <div
+            key={d.key}
+            className="space-y-2 rounded-md border border-sky-300/60 bg-sky-50/50 p-3 dark:border-sky-800/50 dark:bg-sky-950/20 sm:p-2"
+          >
+            <div className="flex flex-col gap-2 sm:grid sm:grid-cols-[1fr_150px_110px_32px] sm:items-center">
+              <div className="flex items-center gap-2">
+                <Wallet className="hidden h-4 w-4 shrink-0 text-sky-700 dark:text-sky-400 sm:block" />
+                <Input
+                  placeholder="Deposit"
+                  value={d.label}
+                  onChange={(e) => updateDeposit(d.key, "label", e.target.value)}
+                  className="min-w-0"
+                  aria-label="Deposit description"
+                />
+              </div>
+              <select
+                value={d.method}
+                onChange={(e) => updateDeposit(d.key, "method", e.target.value)}
+                aria-label="How the deposit was paid"
+                className="flex h-9 w-full rounded-md border border-input bg-background px-2 py-1 text-base shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
+              >
+                {PAYMENT_METHODS.map((m) => (
+                  <option key={m} value={m}>
+                    {humanizePaymentMethod(m)}
+                  </option>
+                ))}
+              </select>
+              <div className="relative">
+                <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">−</span>
+                <Input
+                  placeholder="0.00"
+                  value={d.amountDollars}
+                  onChange={(e) =>
+                    updateDeposit(d.key, "amountDollars", e.target.value.replace(/^-/, ""))
+                  }
+                  inputMode="decimal"
+                  className="pl-5 tabular-nums"
+                  aria-label="Deposit amount"
+                  required
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => removeDeposit(d.key)}
+                className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                aria-label="Remove deposit"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground sm:pl-6">
+              <label className="flex items-center gap-2">
+                Received on
+                <Input
+                  type="date"
+                  value={d.receivedOn}
+                  onChange={(e) => updateDeposit(d.key, "receivedOn", e.target.value)}
+                  className="h-8 w-auto text-xs"
+                  aria-label="Date the deposit was received"
+                  required
+                />
+              </label>
+              <span>
+                Saved as a payment. Tax stays on the full amount; this comes
+                off the balance.
+              </span>
+            </div>
+          </div>
+        ))}
       </div>
 
       <div className="rounded-md border border-border bg-muted/30 p-3">
@@ -340,6 +520,10 @@ export function LineItemsFields({
             <Tag className="h-4 w-4" />
             Add discount
           </Button>
+          <Button type="button" onClick={addDeposit} variant="outline" size="sm">
+            <Wallet className="h-4 w-4" />
+            Add deposit
+          </Button>
         </div>
         <div className="text-right">
           {tax.rateBps && tax.taxAmountCents !== null ? (
@@ -370,6 +554,34 @@ export function LineItemsFields({
                 {formatCurrencyCents(tax.totalCents)}
               </span>
             </>
+          )}
+          {(depositCents > 0 || (paidCents > 0 && deposits.length > 0)) && (
+            <div className="mt-1 space-y-0.5 border-t border-border pt-1">
+              {paidCents > 0 && (
+                <div className="text-xs text-muted-foreground">
+                  Paid to date:{" "}
+                  <span className="font-mono tabular-nums">
+                    −{formatCurrencyCents(paidCents)}
+                  </span>
+                </div>
+              )}
+              <div className="text-xs text-muted-foreground">
+                Deposit:{" "}
+                <span className="font-mono tabular-nums">
+                  −{formatCurrencyCents(depositCents)}
+                </span>
+              </div>
+              <div>
+                <span className="text-xs text-muted-foreground">Balance due: </span>
+                <span
+                  className={`font-mono text-sm font-semibold tabular-nums ${
+                    balanceCents < 0 ? "text-destructive" : ""
+                  }`}
+                >
+                  {formatCurrencyCents(balanceCents)}
+                </span>
+              </div>
+            </div>
           )}
         </div>
       </div>

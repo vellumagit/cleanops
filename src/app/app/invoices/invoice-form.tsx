@@ -329,6 +329,8 @@ export function InvoiceForm({
   /** The invoice's saved tax, seeding the items' tax inputs (bps). */
   itemsTaxRateBps,
   itemsTaxLabel,
+  /** Already paid on this invoice (edit mode), for the balance preview. */
+  paidCents = 0,
 }: {
   mode: "create" | "edit";
   id?: string;
@@ -342,6 +344,7 @@ export function InvoiceForm({
   lineItems?: ExistingLineItem[];
   itemsTaxRateBps?: number | null;
   itemsTaxLabel?: string | null;
+  paidCents?: number;
 }) {
   const action =
     mode === "create"
@@ -512,6 +515,7 @@ export function InvoiceForm({
               existing={lineItems}
               taxRateBps={mode === "create" ? parseTaxRate(initialTaxRate) : itemsTaxRateBps}
               taxLabel={mode === "create" ? initialTaxLabel : itemsTaxLabel}
+              paidCents={paidCents}
             />
           </div>
         </>

@@ -38,6 +38,8 @@ New invoices start as **Draft** unless you change the **Status** field.
 
 A new invoice opens with line items. Each row has a **Description**, **Qty** and **Unit price**; **Add line item** adds a row and the bin icon removes one. **Add discount** adds a discount row: type the amount off, or a percentage of the other lines and the amount follows it. Discounts come off before tax.
 
+**Add deposit** is for money the client has already paid, such as a deposit taken when they booked. Enter the amount, how it was paid and the day it came in. A deposit is saved as a payment, not a line: tax is still worked out on the full price, and the deposit comes off the balance the client has left to pay. Don't enter a deposit as a discount, because that takes the tax on it off the invoice too. After saving, the deposit is listed under the invoice's payments, where it can be edited or removed. Only owners and admins can add one.
+
 If you'd rather type one number, choose **Back to a single amount** (only offered before any items are saved). The single-amount form has a **Subtotal** box and an **Add tax to this invoice** switch. **Bill as itemized line items instead** switches the other way. Once an invoice has saved line items, it stays itemized, so billed jobs never lose their link to the invoice.
 
 ### Tax

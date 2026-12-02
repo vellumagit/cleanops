@@ -105,6 +105,7 @@ export default async function EditInvoicePage({
             lineItems={lineItems}
             itemsTaxRateBps={invoice.tax_rate_bps}
             itemsTaxLabel={invoice.tax_label}
+            paidCents={paidCents}
             defaults={{
               client_id: invoice.client_id,
               booking_id: invoice.booking_id,

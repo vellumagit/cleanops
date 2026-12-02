@@ -264,6 +264,9 @@ export default async function InvoiceDetailPage({
     invoice.payments,
   );
   const isVoid = !!invoice.voided_at;
+  // A draft that took a deposit: part-paid, but the client has never been
+  // sent it, so it is still offered Send, not Resend.
+  const neverSentWithDeposit = status === "partially_paid" && !invoice.sent_at;
   const lineItems = [...(invoice.line_items ?? [])].sort(
     (a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0),
   );
@@ -295,6 +298,13 @@ export default async function InvoiceDetailPage({
         </div>
       }
     >
+      {errorFlag === "deposit_failed" && (
+        <div className="mb-4 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
+          The invoice was saved, but the deposit couldn&rsquo;t be recorded.
+          Check the payments below, and add it with Record payment if
+          it&rsquo;s missing.
+        </div>
+      )}
       {errorFlag === "void_has_payments" && (
         <div className="mb-4 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
           This invoice has recorded payments, so it can&rsquo;t be voided —
@@ -383,13 +393,13 @@ export default async function InvoiceDetailPage({
               )}
 
               <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-border pt-4">
-                {status === "draft" && !isVoid && (
+                {(status === "draft" || neverSentWithDeposit) && !isVoid && (
                   <SendInvoiceButton invoiceId={invoice.id} />
                 )}
                 {status === "draft" && !isVoid && autoSendScheduled && (
                   <HoldAutoSendButton invoiceId={invoice.id} />
                 )}
-                {status !== "draft" && !isVoid && (
+                {status !== "draft" && !neverSentWithDeposit && !isVoid && (
                   <ResendInvoiceButton invoiceId={invoice.id} />
                 )}
                 {stripeReady && !isVoid && balanceCents > 0 && (
