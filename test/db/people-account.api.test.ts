@@ -476,6 +476,31 @@ describe.skipIf(!hasPostgrest)("finishing setup", () => {
     expect(audit.map((a) => a.after)).toEqual([{ onboarding_completed: true }]);
   });
 
+  it("a new company is sent to add its services first, and the step ticks once one is active", async () => {
+    // New companies start with no services by design, and the booking form
+    // can't save without one — so the checklist leads with it (2026-12-02).
+    const c = await company();
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const { default: SetupPage } = await import("@/app/app/setup/page");
+    const render = async () => {
+      const page = await as(c.owner, () => SetupPage());
+      if ("redirected" in (page as object)) throw new Error(`setup redirected to ${(page as { redirected: string }).redirected}`);
+      return renderToStaticMarkup(page as React.ReactElement);
+    };
+    const done = (html: string) => Number(/(\d+)\/8/.exec(html)?.[1]);
+
+    const before = await render();
+    const steps = [...before.matchAll(/<h3[^>]*>(Add the services you offer|Add your first client|Schedule a cleaning job)<\/h3>/g)].map((m) => m[1]);
+    expect(steps.slice(0, 3), "services comes before the client and the booking").toEqual(["Add the services you offer", "Add your first client", "Schedule a cleaning job"]);
+    expect(before).toContain('href="/app/settings/services?from=setup"');
+
+    // An archived service doesn't count: it can't be booked.
+    await api.sql("insert into public.service_types (organization_id, name, is_active) values ($1, 'Old clean', false)", [c.org]);
+    expect(done(await render())).toBe(done(before));
+    await api.sql("insert into public.service_types (organization_id, name, default_duration_minutes) values ($1, 'Standard clean', 120)", [c.org]);
+    expect(done(await render())).toBe(done(before) + 1);
+  });
+
   it("an admin finishing setup really finishes it", async () => {
     const c = await company();
     expect(await as(c.admin, () => setup.completeOnboardingAction())).toEqual({ redirected: "/app" });

@@ -11,10 +11,12 @@ export const metadata = { title: "Services" };
 /**
  * Owner-/admin-managed catalog of services this org offers.
  *
- * The 8 baseline services that every org starts with are seeded at
- * migration time. Owners can rename, edit pricing/duration defaults,
- * archive ones they don't offer, and add their own (e.g. "Window
- * cleaning", "Pool cleaning", "Office turnover").
+ * A new company starts with NO services, by design: each owner names
+ * what they sell (Brian, 2026-12-02). Companies that existed in May 2026
+ * got 8 baseline services from a one-off migration; nothing seeds them
+ * since. The Get started checklist's first step sends owners here,
+ * because the booking form can't save without a service. Owners can
+ * rename, edit pricing/duration defaults, archive, and add their own.
  *
  * Booked services keep a denormalized name on the booking row, so
  * archiving a service here does NOT break the display of historical

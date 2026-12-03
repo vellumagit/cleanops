@@ -14,10 +14,11 @@ The checklist is for owners and admins. While setup isn't finished, the sidebar 
 
 ## The Get started checklist
 
-[Get started](/app/setup) has seven steps in two groups, with a progress bar counting them off.
+[Get started](/app/setup) has eight steps in two groups, with a progress bar counting them off.
 
 **Start here** — the essentials:
 
+- **Add the services you offer** (**Add services**) — a new company starts with none, and a booking can't be saved without one. Add each service you sell with its usual length and price. This step doesn't send you back on its own, so you can add several; press **Back to setup** when you're done.
 - **Add your first client** (**Add client**) — every job is attached to a client.
 - **Schedule a cleaning job** (**Book a job**) — pick a client, a date, and a team member. Your crew sees it on their phone the moment you save.
 - **Invite your team** (**Send invite**) — your cleaners get the field app to see jobs, clock in, chat, and mark work done.
@@ -29,7 +30,7 @@ The checklist is for owners and admins. While setup isn't finished, the sidebar 
 - **Tell clients how to pay you** — Zelle, cheque, Venmo, bank transfer, whatever you accept; it's printed on every invoice.
 - **Send your first invoice** — run the whole flow once: pick a completed job, review, send.
 
-You don't tick steps by hand. Each one ticks itself when the thing exists — a client, a booking, an invoice, a logo or colour, payment instructions. **Invite your team** ticks once anyone else is on the team or an invitation is out. **Choose what Sollos sends for you** ticks once you've switched on the automations master switch or changed any single automation.
+You don't tick steps by hand. Each one ticks itself when the thing exists — an active service, a client, a booking, an invoice, a logo or colour, payment instructions. **Invite your team** ticks once anyone else is on the team or an invitation is out. **Choose what Sollos sends for you** ticks once you've switched on the automations master switch or changed any single automation.
 
 Each step opens the real page with a banner across the top — *You're setting up your workspace* — and a **Back to setup** button, so you never lose your place.
 
@@ -40,8 +41,8 @@ A collapsed panel, *New to Sollos? Here's how it works in 60 seconds*, explains 
 The button at the bottom changes as you go:
 
 - **Skip setup for now** — while the essentials aren't all done.
-- **I'm ready — go to dashboard** — once the four essentials are done.
-- **Go to dashboard** — once all seven are done.
+- **I'm ready — go to dashboard** — once the five essentials are done.
+- **Go to dashboard** — once all eight are done.
 
 All three do the same thing: they mark setup finished for the whole company. After that the Get started link and the dashboard banner are gone and the checklist page sends you to the dashboard — it doesn't come back. Everything it pointed to is still in the sidebar and **Settings**, so nothing is lost by skipping.
 
@@ -51,7 +52,7 @@ The checklist is the minimum. Owners who do these first, in roughly this order, 
 
 1. **Timezone** — new companies start on Eastern time (Toronto). If you're anywhere else, change it in [Settings → Timezone](/app/settings/timezone) *before* booking anything: booking times and recurring schedules are read in this zone, and changing it later doesn't move bookings you already made.
 2. **Currency, tax & holidays** — how amounts display, the default sales tax on new invoices, and which region's statutory holidays mark the scheduler.
-3. **Services** — the list you pick from when booking. Rename the defaults, archive what you don't offer, add your own. Services drive calendar colours, reports, and which checklist a job gets.
+3. **Services** — the list you pick from when booking. A new company starts with none, so add what you sell; you can rename, edit or archive them later. Services drive reports, prices on new bookings, and which checklist a job gets.
 4. **Branding** — logo and brand colour for invoices, client links, and your dashboard.
 5. **Email & contact info** — how you email clients and the contact email and phone they see.
 6. **Payment instructions** — what clients see when online payment isn't set up. To take card payments online, connect Stripe or Square under **Integrations** — see [Integrations](help:integrations) and [Getting paid](help:getting-paid).

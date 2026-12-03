@@ -76,7 +76,7 @@ const SECTIONS: Section[] = [
         icon: Sparkles,
         title: "Services",
         description:
-          "The list of services that show up when booking — rename the defaults, archive ones you don't offer, add your own.",
+          "What you sell — each with its usual length and price. Every booking picks one, so add these first.",
       },
       {
         href: "/app/settings/timezone",

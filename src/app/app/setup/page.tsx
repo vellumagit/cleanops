@@ -30,8 +30,16 @@ export default async function SetupPage() {
   const firstName = profile?.full_name?.trim().split(/\s+/)[0] ?? null;
 
   // Check completion state for each step
-  const [clients, bookings, members, orgSettings, invoices] =
+  const [services, clients, bookings, members, orgSettings, invoices] =
     await Promise.all([
+      // A new company starts with no services, on purpose: each owner names
+      // what they sell. The booking form can't save without one, so this
+      // step comes before "Schedule a cleaning job".
+      supabase
+        .from("service_types" as never)
+        .select("id", { count: "exact", head: true })
+        .eq("organization_id" as never, membership.organization_id)
+        .eq("is_active" as never, true),
       supabase
         .from("clients")
         .select("id", { count: "exact", head: true }),
@@ -78,6 +86,7 @@ export default async function SetupPage() {
     Object.keys(automationSettings).length > 0;
 
   const steps = {
+    hasService: (services.count ?? 0) > 0,
     hasClient: (clients.count ?? 0) > 0,
     hasBooking: (bookings.count ?? 0) > 0,
     hasTeam: (members.count ?? 0) > 1 || (inviteCount ?? 0) > 0,

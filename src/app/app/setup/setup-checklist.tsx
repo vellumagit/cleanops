@@ -14,12 +14,14 @@ import {
   Sparkles,
   ChevronDown,
   Clock,
+  Tag,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { completeOnboardingAction } from "./actions";
 
 type Steps = {
+  hasService: boolean;
   hasClient: boolean;
   hasBooking: boolean;
   hasTeam: boolean;
@@ -51,10 +53,34 @@ type StepDef = {
   };
 };
 
-// --- Essential steps — the three things that must happen before Sollos
-// is useful. You can't run a cleaning business without clients, jobs,
-// and the crew that does them.
+// --- Essential steps — the things that must happen before Sollos is
+// useful. You can't run a cleaning business without services to sell,
+// clients, jobs, and the crew that does them.
 const ESSENTIAL_STEPS: StepDef[] = [
+  {
+    // First, because a booking can't be saved without a service, and a new
+    // company starts with none: each owner names what they sell (a design
+    // choice, not an oversight). Before this step existed, "Schedule a
+    // cleaning job" was the checklist's dead end.
+    key: "hasService",
+    title: "Add the services you offer",
+    description:
+      "What you sell — a standard clean, a deep clean, a move-out — with how long each usually takes and its price. Every booking picks one, so add these before you book.",
+    href: "/app/settings/services?from=setup",
+    cta: "Add services",
+    time: "2 min",
+    icon: Tag,
+    color: {
+      icon: "text-teal-500",
+      iconBg: "bg-teal-500/10",
+      doneBg: "bg-teal-50 dark:bg-teal-950/20",
+      doneBorder: "border-teal-200 dark:border-teal-900/40",
+      doneText: "text-teal-700 dark:text-teal-400",
+      bar: "bg-teal-500",
+      number: "text-teal-500",
+      numberBorder: "border-teal-200 dark:border-teal-800",
+    },
+  },
   {
     key: "hasClient",
     title: "Add your first client",

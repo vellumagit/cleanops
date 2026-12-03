@@ -28,7 +28,11 @@ export function SetupReturnBanner() {
           <span className="truncate">
             <span className="font-medium">You&rsquo;re setting up your workspace.</span>{" "}
             <span className="hidden text-indigo-700/80 dark:text-indigo-300/80 sm:inline">
-              Finish this step and we&rsquo;ll bring you back.
+              {/* Services is the one step that doesn't bounce back on save:
+                  owners add several in a row, so it waits for them. */}
+              {pathname.startsWith("/app/settings/services")
+                ? "Add each service you offer, then head back."
+                : "Finish this step and we’ll bring you back."}
             </span>
           </span>
         </div>
