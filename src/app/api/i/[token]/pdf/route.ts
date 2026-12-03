@@ -14,6 +14,7 @@ import { checkIpRateLimit } from "@/lib/rate-limit-helpers";
 import { renderInvoicePdf, type InvoicePdfData } from "@/lib/invoice-pdf";
 import { getOrgCurrency } from "@/lib/org-currency";
 import { formatTaxRate } from "@/lib/invoice-tax";
+import { netPaidCents } from "@/lib/invoice-balance";
 import {
   clientBillingName,
   clientBillingAttn,
@@ -75,7 +76,7 @@ export async function GET(
     return NextResponse.json({ error: "Invoice not found" }, { status: 404 });
   }
 
-  const [{ data: org }, { data: rawItems }, currency] = await Promise.all([
+  const [{ data: org }, { data: rawItems }, currency, { data: payments }] = await Promise.all([
     admin
       .from("organizations")
       .select("name, brand_color")
@@ -95,6 +96,14 @@ export async function GET(
       }> | null;
     }>,
     getOrgCurrency(invoice.organization_id),
+    // What has been received, so the PDF shows the balance and not only the
+    // total. A failed read shows no payments: the pay page is the authority.
+    admin
+      .from("invoice_payments")
+      .select("amount_cents, refunded_cents")
+      .eq("invoice_id", invoice.id) as unknown as Promise<{
+      data: Array<{ amount_cents: number; refunded_cents: number | null }> | null;
+    }>,
   ]);
 
   const subtotalCents = invoice.amount_cents - (invoice.tax_amount_cents ?? 0);
@@ -128,6 +137,7 @@ export async function GET(
     taxLabel: taxLineLabel,
     taxAmountCents: invoice.tax_amount_cents,
     totalCents: invoice.amount_cents,
+    paidCents: netPaidCents(payments ?? []),
   };
 
   let pdf: Buffer;

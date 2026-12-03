@@ -36,6 +36,14 @@ export type InvoicePdfData = {
   taxLabel?: string | null;
   taxAmountCents?: number | null;
   totalCents: number;
+  /**
+   * Already received on this invoice, net of refunds: a deposit, a part
+   * payment. When above zero the PDF shows it under the total with the
+   * balance left to pay. The PDF used to stop at the total, so a client who
+   * had paid a $200 deposit was sent a document asking for the whole amount
+   * (Ilana, 2026-12-02); only the pay page showed what was left.
+   */
+  paidCents?: number | null;
 };
 
 function hexToRgb(hex?: string | null): RGB {
@@ -155,7 +163,7 @@ export async function renderInvoicePdf(data: InvoicePdfData): Promise<Buffer> {
   }
 
   // ── Totals ────────────────────────────────────────────────────────────────
-  if (y < 130) {
+  if (y < 170) {
     page = doc.addPage([PW, PH]);
     y = PH - M;
   }
@@ -175,8 +183,30 @@ export async function renderInvoicePdf(data: InvoicePdfData): Promise<Buffer> {
     color: ruleColor,
   });
   y -= 6;
-  text("Total", LABEL_X, 13, bold, ink);
-  textR(formatCurrencyCents(data.totalCents, data.currency), AMT_R, 13, bold, brand);
+  const paidCents = Math.max(0, data.paidCents ?? 0);
+  if (paidCents > 0) {
+    // Money already in: the total is what the work cost, the balance is what
+    // is still owed, and the balance is the number that stands out.
+    const balanceCents = Math.max(0, data.totalCents - paidCents);
+    text("Total", LABEL_X, 10, bold, ink);
+    textR(formatCurrencyCents(data.totalCents, data.currency), AMT_R, 10, bold, ink);
+    y -= 16;
+    text("Paid to date", LABEL_X, 9, font, muted);
+    textR(`-${formatCurrencyCents(paidCents, data.currency)}`, AMT_R, 9, font, ink);
+    y -= 12;
+    page.drawLine({
+      start: { x: LABEL_X, y: y + 5 },
+      end: { x: AMT_R, y: y + 5 },
+      thickness: 0.5,
+      color: ruleColor,
+    });
+    y -= 10;
+    text(balanceCents > 0 ? "Balance due" : "Paid in full", LABEL_X, 13, bold, ink);
+    textR(formatCurrencyCents(balanceCents, data.currency), AMT_R, 13, bold, brand);
+  } else {
+    text("Total", LABEL_X, 13, bold, ink);
+    textR(formatCurrencyCents(data.totalCents, data.currency), AMT_R, 13, bold, brand);
+  }
 
   // ── Footer ────────────────────────────────────────────────────────────────
   page.drawText(clean(`${data.orgName} - Invoice #${data.invoiceNumber}`), {

@@ -22,6 +22,7 @@ import {
   type SendMode,
 } from "@/lib/invoice-send-schedule";
 import { getOrgCurrency } from "@/lib/org-currency";
+import { netPaidCents } from "@/lib/invoice-balance";
 import { pushInvoiceToSage } from "@/lib/sage";
 import { pushInvoiceToQuickBooks } from "@/lib/quickbooks";
 
@@ -125,6 +126,17 @@ export async function deliverInvoiceEmailCore(
   const subtotalCents = prev.amount_cents - (taxAmountCents ?? 0);
   const hasTax = taxAmountCents !== null && taxAmountCents > 0;
 
+  // A deposit or part payment already on the invoice: the email says what is
+  // left to pay, as the pay page and the PDF do. A failed read shows none.
+  const { data: payRows } = (await db
+    .from("invoice_payments")
+    .select("amount_cents, refunded_cents")
+    .eq("invoice_id", invoiceId)) as unknown as {
+    data: Array<{ amount_cents: number; refunded_cents: number | null }> | null;
+  };
+  const paidCents = Math.max(0, netPaidCents(payRows ?? []));
+  const balanceCents = Math.max(0, prev.amount_cents - paidCents);
+
   const template = invoiceSentEmail({
     clientName: prev.client?.name ?? "there",
     invoiceNumber: prev.number ?? invoiceId.slice(0, 8).toUpperCase(),
@@ -160,6 +172,8 @@ export async function deliverInvoiceEmailCore(
             : ""
         }`
       : null,
+    paidFormatted: paidCents > 0 ? formatCurrencyCents(paidCents, currency) : null,
+    balanceFormatted: paidCents > 0 ? formatCurrencyCents(balanceCents, currency) : null,
   });
 
   // Attach a PDF copy. The heavy Chromium render runs in the dedicated

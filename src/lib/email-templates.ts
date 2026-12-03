@@ -228,8 +228,15 @@ export function invoiceSentEmail(args: {
   taxAmountFormatted?: string | null;
   /** Label + rate, e.g. "GST (5%)". Shown on the tax row. */
   taxLineLabel?: string | null;
+  /** Already received (a deposit, a part payment), formatted. Pass with
+   *  balanceFormatted, and only when something has been paid: the email then
+   *  shows what is left to pay, not only the total. */
+  paidFormatted?: string | null;
+  /** What is still owed after paidFormatted. */
+  balanceFormatted?: string | null;
 }) {
   const subject = `Invoice ${args.invoiceNumber} from ${args.orgName}`;
+  const partPaid = Boolean(args.paidFormatted && args.balanceFormatted);
 
   // Build the questions block based on what's actually set. If neither
   // contact email nor phone is available, we fall back to "Reply to
@@ -294,6 +301,20 @@ export function invoiceSentEmail(args: {
       </tr>
           `
       }
+      ${
+        args.paidFormatted && args.balanceFormatted
+          ? `
+      <tr>
+        <td style="font-size:13px;color:#71717a;padding:12px 0;border-bottom:1px solid #f4f4f5;">Paid to date</td>
+        <td style="font-size:13px;color:#18181b;padding:12px 0;text-align:right;border-bottom:1px solid #f4f4f5;">&minus;${escapeHtml(args.paidFormatted)}</td>
+      </tr>
+      <tr>
+        <td style="font-size:13px;color:#71717a;padding:12px 0;border-bottom:1px solid #f4f4f5;font-weight:600;">Balance due</td>
+        <td style="font-size:13px;color:#18181b;padding:12px 0;text-align:right;font-weight:700;border-bottom:1px solid #f4f4f5;">${escapeHtml(args.balanceFormatted)}</td>
+      </tr>
+          `
+          : ""
+      }
       <tr>
         <td style="font-size:13px;color:#71717a;padding:12px 0;">Due</td>
         <td style="font-size:13px;color:#18181b;padding:12px 0;text-align:right;">${escapeHtml(args.dueDate)}</td>
@@ -311,7 +332,7 @@ export function invoiceSentEmail(args: {
       brandColor: args.brandColor,
       orgName: args.orgName,
       logoUrl: args.logoUrl,
-      preheader: `Invoice ${args.invoiceNumber} · ${args.amountFormatted} · due ${args.dueDate}`,
+      preheader: `Invoice ${args.invoiceNumber} · ${partPaid ? `${args.balanceFormatted} left to pay` : args.amountFormatted} · due ${args.dueDate}`,
     },
   );
 
@@ -324,7 +345,10 @@ export function invoiceSentEmail(args: {
     args.subtotalFormatted && args.taxAmountFormatted
       ? `Subtotal: ${args.subtotalFormatted}\n${args.taxLineLabel ?? "Tax"}: ${args.taxAmountFormatted}\nTotal: ${args.amountFormatted}`
       : `Amount: ${args.amountFormatted}`;
-  const text = `Invoice ${args.invoiceNumber} from ${args.orgName}\n\n${amountBlock}\nDue: ${args.dueDate}\n\nView: ${args.publicUrl}${args.pdfUrl ? `\nDownload PDF: ${args.pdfUrl}` : ""}${contactText}`;
+  const paidBlock = partPaid
+    ? `\nPaid to date: -${args.paidFormatted}\nBalance due: ${args.balanceFormatted}`
+    : "";
+  const text = `Invoice ${args.invoiceNumber} from ${args.orgName}\n\n${amountBlock}${paidBlock}\nDue: ${args.dueDate}\n\nView: ${args.publicUrl}${args.pdfUrl ? `\nDownload PDF: ${args.pdfUrl}` : ""}${contactText}`;
   return { subject, html, text };
 }
 
