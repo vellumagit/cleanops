@@ -476,7 +476,7 @@ describe.skipIf(!hasPostgrest)("finishing setup", () => {
     expect(audit.map((a) => a.after)).toEqual([{ onboarding_completed: true }]);
   });
 
-  it("the setup guide's six steps save through the same actions as the full pages", async () => {
+  it("the setup guide's steps save through the same actions as the full pages", async () => {
     // New companies start with no services by design, and a booking can't be
     // saved without one, so the guide adds them before the first job.
     const c = await company();
@@ -495,7 +495,14 @@ describe.skipIf(!hasPostgrest)("finishing setup", () => {
     expect(await as(c.owner, () => g.saveCompanyBasicsAction({ timezone: "America/Vancouver", currency: "CAD", taxRate: "5", taxLabel: "GST" }))).toEqual({ ok: true });
     expect(await org()).toMatchObject({ timezone: "America/Vancouver", currency_code: "CAD", default_tax_rate_bps: 500, default_tax_label: "GST" });
 
-    // 2. Your services. A repeated name stops there and says which.
+    // Your brand: the same action as Settings → Branding, called by the step.
+    const { saveBrandingAction } = await import("@/app/app/settings/branding/actions");
+    const brand = new FormData();
+    brand.set("brand_color", "0891b2");
+    brand.set("remove_logo", "0");
+    expect(await as(c.owner, () => saveBrandingAction({}, brand))).toMatchObject({ success: true });
+
+    // Your services. A repeated name stops there and says which.
     expect(
       await as(c.owner, () =>
         g.saveServicesAction([
@@ -552,7 +559,7 @@ describe.skipIf(!hasPostgrest)("finishing setup", () => {
       return renderToStaticMarkup(page as React.ReactElement);
     };
     const html = await overview();
-    expect(html).toContain("6 of 6 done");
+    expect(html).toContain("7 of 7 done");
     expect(html).toContain("Set up the rest");
     await as(c.owner, () => setup.completeOnboardingAction());
     expect(await overview()).toContain("Set up the rest");

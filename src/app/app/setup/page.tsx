@@ -25,7 +25,7 @@ function tomorrowIn(timeZone: string): string {
  *   /app/setup            a fresh company starts the guided steps; everyone
  *                         else gets the overview
  *   /app/setup?step=3     one guided step (7 = the finish screen)
- *   /app/setup?view=all   the overview: the six steps and "set up the rest"
+ *   /app/setup?view=all   the overview: the guided steps and "set up the rest"
  *
  * It used to be a checklist of links that redirected to the dashboard for
  * good once setup was marked finished. It stays open now: Help links here,
@@ -171,6 +171,7 @@ export default async function SetupPage({
 
   const done: Record<GuideStepKey, boolean> = {
     company: companyTouched,
+    brand: !!(org?.logo_url || org?.brand_color),
     services: services.length > 0,
     client: (clientCount.count ?? 0) > 0,
     job: (bookingCount.count ?? 0) > 0,
@@ -194,6 +195,8 @@ export default async function SetupPage({
       myMembershipId: membership.id,
       timezone,
       companyTouched,
+      logoUrl: org?.logo_url ?? null,
+      brandColor: org?.brand_color ?? null,
       currency: org?.currency_code === "USD" ? "USD" : "CAD",
       taxRate: taxBps ? String(taxBps / 100) : "",
       taxLabel: org?.default_tax_label ?? "",
@@ -229,7 +232,6 @@ export default async function SetupPage({
   const status: HubStatus = {
     done,
     setupFinished,
-    branding: !!(org?.logo_url || org?.brand_color),
     paymentInstructions: !!org?.default_payment_instructions,
     cardPayments:
       !!(org?.stripe_account_id && org?.stripe_charges_enabled) || (squareCount.count ?? 0) > 0,

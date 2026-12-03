@@ -35,7 +35,7 @@ const OFFICE = "owners, admins and managers";
 export const SITE_MAP: SitePage[] = [
   // ─── Office: overview ──────────────────────────────────────────────
   { path: "/app", name: "Dashboard", where: "Sidebar → Dashboard (Today tab on a phone)", area: "office" },
-  { path: "/app/setup", name: "Setup guide (six guided steps to get running, then cards for setting up the rest)", where: "Help → Setup guide, or Get started at the top of the sidebar while a new workspace is being set up", area: "office", roles: OWNER_ADMIN },
+  { path: "/app/setup", name: "Setup guide (seven guided steps to get running, then cards for setting up the rest)", where: "Help → Setup guide, or Get started at the top of the sidebar while a new workspace is being set up", area: "office", roles: OWNER_ADMIN },
 
   // ─── Office: operations ────────────────────────────────────────────
   { path: "/app/bookings", name: "Bookings", where: "Sidebar → Operations → Bookings", area: "office" },

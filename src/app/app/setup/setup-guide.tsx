@@ -11,6 +11,7 @@ import {
   Check,
   Loader2,
   MessageSquare,
+  Palette,
   Plus,
   Sparkles,
   Tag,
@@ -25,6 +26,7 @@ import { FormSelect } from "@/components/form-field";
 import { cn } from "@/lib/utils";
 import { completeOnboardingAction } from "./actions";
 import { GUIDE_STEPS, type GuideStepKey } from "./guide-steps";
+import { BrandFields } from "./brand-step";
 import {
   chooseClientMessagesAction,
   saveCompanyBasicsAction,
@@ -38,7 +40,7 @@ import {
 } from "./guide-actions";
 
 /**
- * The guided half of setup: six short screens, each saved here, in the
+ * The guided half of setup: a handful of short screens, each saved here, in the
  * guide, instead of sending a new owner off to a full settings page and
  * hoping they find their way back.
  *
@@ -54,6 +56,8 @@ export type GuideData = {
   timezone: string;
   /** False until the owner has saved the company step at least once. */
   companyTouched: boolean;
+  logoUrl: string | null;
+  brandColor: string | null;
   currency: "CAD" | "USD";
   taxRate: string;
   taxLabel: string;
@@ -166,6 +170,7 @@ export function SetupGuide({ step, data }: { step: number; data: GuideData }) {
         {current?.key === "company" && (
           <CompanyStep data={data} pending={pending} error={error} step={step} go={go} run={run} next={next} />
         )}
+        {current?.key === "brand" && <BrandStep data={data} pending={pending} error={error} step={step} go={go} run={run} next={next} />}
         {current?.key === "services" && (
           <ServicesStep data={data} pending={pending} error={error} step={step} go={go} run={run} next={next} />
         )}
@@ -413,7 +418,36 @@ function CompanyStep({ data, ...p }: StepProps) {
   );
 }
 
-// ── 2. Your services ─────────────────────────────────────────────────────
+// ── Your brand ──────────────────────────────────────────────────────────
+
+function BrandStep({ data, ...p }: StepProps) {
+  return (
+    <>
+      <Heading icon={Palette} title="Make it look like yours">
+        Your logo and colour go on everything a client sees: invoices, estimates, booking emails
+        and their portal. Two minutes here and the first thing you send already looks professional.
+      </Heading>
+      <BrandFields
+        orgName={data.orgName}
+        currentLogoUrl={data.logoUrl}
+        currentBrandColor={data.brandColor}
+        currency={data.currency}
+      >
+        {({ dirty, save }) => (
+          <Footer
+            {...p}
+            primary={dirty ? "Save and continue" : "Continue"}
+            skipLabel={dirty || !data.done.brand ? "Skip for now" : null}
+            primaryDisabled={!dirty && !data.done.brand}
+            onPrimary={() => (dirty ? p.run(save) : p.next())}
+          />
+        )}
+      </BrandFields>
+    </>
+  );
+}
+
+// ── Your services ─────────────────────────────────────────────────────
 
 function ServicesStep({ data, ...p }: StepProps) {
   const [rows, setRows] = useState<GuideServiceRow[]>(
@@ -656,7 +690,7 @@ function JobStep({ data, ...p }: StepProps) {
     data.services.length === 0 ? "services" : data.clients.length === 0 ? "client" : null;
 
   if (missing) {
-    const back = missing === "services" ? 2 : 3;
+    const back = GUIDE_STEPS.findIndex((s) => s.key === (missing === "services" ? "services" : "client")) + 1;
     return (
       <>
         <Heading icon={CalendarPlus} title="Book your first job">

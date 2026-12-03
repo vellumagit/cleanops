@@ -10,7 +10,6 @@ import {
   FileSpreadsheet,
   Globe,
   MessageSquareText,
-  Palette,
   Receipt,
   Repeat,
   Wallet,
@@ -20,7 +19,7 @@ import { GUIDE_STEPS, type GuideStepKey } from "./guide-steps";
 import { FinishSetupButton } from "./finish-setup-button";
 
 /**
- * The whole of setup on one page: the six guided steps with where each
+ * The whole of setup on one page: the guided steps with where each
  * stands, then everything else a company sets up once, as cards. Each card
  * says what the thing is for, about how long it takes, whether it's done,
  * and links to the page that does it and the guide that explains it.
@@ -32,7 +31,6 @@ import { FinishSetupButton } from "./finish-setup-button";
 export type HubStatus = {
   done: Record<GuideStepKey, boolean>;
   setupFinished: boolean;
-  branding: boolean;
   paymentInstructions: boolean;
   cardPayments: boolean;
   invoicing: boolean;
@@ -48,6 +46,7 @@ export type HubStatus = {
 
 const STEP_BLURB: Record<GuideStepKey, string> = {
   company: "Time zone, currency and sales tax.",
+  brand: "Your logo and colour on everything clients see.",
   services: "What you sell, with its usual length and price.",
   client: "Who you clean for and bill.",
   job: "One visit on the schedule.",
@@ -74,20 +73,9 @@ type Group = { title: string; blurb: string; cards: Card[] };
 function groups(s: HubStatus): Group[] {
   return [
     {
-      title: "Look professional and get paid",
+      title: "Get paid",
       blurb: "Do these before a client sees an invoice.",
       cards: [
-        {
-          key: "branding",
-          icon: Palette,
-          title: "Logo and brand colour",
-          body: "Shown on invoices, estimates, booking emails and the client portal.",
-          time: "2 min",
-          href: "/app/settings/branding?from=setup",
-          cta: "Add branding",
-          guide: "company-settings#branding",
-          done: s.branding,
-        },
         {
           key: "pay",
           icon: Banknote,
@@ -257,7 +245,7 @@ export function SetupHub({
           <div>
             <h2 className="text-sm font-semibold">Get running</h2>
             <p className="text-xs text-muted-foreground">
-              The six things {orgName} needs before the first job. About ten minutes.
+              What {orgName} needs before the first job. About ten minutes.
             </p>
           </div>
           <span className="text-xs tabular-nums text-muted-foreground">
