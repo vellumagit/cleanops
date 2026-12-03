@@ -171,7 +171,7 @@ export default async function DashboardPage() {
   // Auto-redirect brand-new orgs that haven't added any clients yet.
   // Once they add their first client the redirect stops — they can then
   // move through setup at their own pace via the sidebar link and banner.
-  // Clicking "Skip setup for now" sets onboarding_completed_at so they
+  // Finishing the setup guide sets onboarding_completed_at so they
   // will never be redirected again.
   if (showOnboarding && (clientCount.count ?? 0) === 0) {
     redirect("/app/setup");

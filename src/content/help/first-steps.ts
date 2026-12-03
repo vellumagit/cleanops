@@ -3,52 +3,46 @@ import type { HelpArticle } from "./types";
 export const article: HelpArticle = {
   slug: "first-steps",
   title: "Setting up your company",
-  blurb: "The Get started checklist, and the order to set up time zone, services, branding, team, clients, and invoicing.",
+  blurb: "The setup guide: six guided steps to get running, then everything else a company sets up once, and a good order to do it in.",
   section: "Start here",
   paths: ["/app/setup"],
-  keywords: ["onboarding", "get started", "setup", "set up", "new account", "first time", "checklist", "wizard", "getting started", "import clients"],
+  keywords: ["onboarding", "get started", "setup", "set up", "new account", "first time", "checklist", "wizard", "setup guide", "walkthrough", "tour", "getting started", "import clients"],
   body: `
-A new Sollos company starts with a **Get started** checklist that walks the owner through the few things that make the app useful. This guide covers the checklist, then the settings worth doing first — in an order that saves you redoing work.
+A new Sollos company opens on the **Setup guide**. It has two parts: six short guided steps that get you running in about ten minutes, then a page of cards for everything else a company sets up once. This guide covers both, then the order that saves you redoing work.
 
-The checklist is for owners and admins. While setup isn't finished, the sidebar shows **Get started — Set up your workspace** at the top and the dashboard shows a *Finish setting up your workspace* banner. A brand-new company with no clients opens straight onto the checklist.
+The setup guide is for owners and admins. It's always at **Help → Setup guide**. While setup isn't finished, the sidebar also shows **Get started — Set up your workspace** at the top and the dashboard shows a *Finish setting up your workspace* banner. A brand-new company with no clients opens straight onto step one.
 
-## The Get started checklist
+## The six guided steps
 
-[Get started](/app/setup) has eight steps in two groups, with a progress bar counting them off.
+Each step is one short screen, and it saves right there: you don't leave the guide. **Back** returns to the step before, **Skip for now** moves on without saving, and the bar at the top shows where you are (tap any segment to jump to that step). You can come back to any step later and it shows what you already have.
 
-**Start here** — the essentials:
+1. **Your company** — time zone, the currency you bill in, and your sales tax name and rate. The time zone is guessed from your device the first time; check it, because booking times are read in this zone and changing it later doesn't move jobs you already booked.
+2. **Your services** — what you sell, each with a usual length and price. A new company starts with none: your services are yours to name. Tap a common one (Standard clean, Deep clean, Move-out clean and so on) to start a row, then change the name, length and price to suit. Every booking picks a service, so you need at least one before you can book.
+3. **First client** — name, address, phone and email. Only the name is required. If you already have a list, **Import a spreadsheet** takes you to the importer.
+4. **First job** — pick the client and service, a date and start time, the length and the price (or tick **This one is free**), and who's doing it, or **Decide later**. The length and price fill in from the service. If you haven't added a service or a client yet, this step sends you back to do that first.
+5. **Your team** — a name, email and role for each person (**Cleaner**, **Manager** or **Admin**). Each gets an email with a link to join; cleaners land in the field app. Working alone? Press **It's just me for now**.
+6. **What clients hear** — **The essentials** (booking confirmations, a reminder the day before, notices when a job moves or is cancelled, overdue-invoice reminders, a receipt on payment, a drafted invoice when a job is done, and a notice to cleaners put on a job), **I'll pick each one myself**, or **Nothing yet**. Sollos sends nothing to a client until you choose. See [Automations](help:automations).
 
-- **Add the services you offer** (**Add services**) — a new company starts with none, and a booking can't be saved without one. Add each service you sell with its usual length and price. This step doesn't send you back on its own, so you can add several; press **Back to setup** when you're done.
-- **Add your first client** (**Add client**) — every job is attached to a client.
-- **Schedule a cleaning job** (**Book a job**) — pick a client, a date, and a team member. Your crew sees it on their phone the moment you save.
-- **Invite your team** (**Send invite**) — your cleaners get the field app to see jobs, clock in, chat, and mark work done.
-- **Choose what Sollos sends for you** (**Set up automations**) — nothing goes to clients until you say so: no confirmations, no reminders, no automatic invoices. Pick email or text, then switch on what you want.
+After step six you get two buttons: **Set up the rest** opens the overview, and **Go to the dashboard** finishes setup.
 
-**Look professional** — optional, but do them before you send a client anything:
+## The overview: set up the rest
 
-- **Add your logo & brand color** — it shows on invoices and client links.
-- **Tell clients how to pay you** — Zelle, cheque, Venmo, bank transfer, whatever you accept; it's printed on every invoice.
-- **Send your first invoice** — run the whole flow once: pick a completed job, review, send.
+**See everything** in the guide, or **Help → Setup guide**, opens the overview. The top lists the six steps with which are done; each opens its step again. Below, **Set up the rest** has a card for each thing you set up once, in any order:
 
-You don't tick steps by hand. Each one ticks itself when the thing exists — an active service, a client, a booking, an invoice, a logo or colour, payment instructions. **Invite your team** ticks once anyone else is on the team or an invitation is out. **Choose what Sollos sends for you** ticks once you've switched on the automations master switch or changed any single automation.
+- **Look professional and get paid** — logo and brand colour, how clients pay you, card payments through Stripe or Square, your first invoice, and invoices that write and send themselves.
+- **Your team's hours and pay** — pay periods.
+- **Day-to-day work** — recurring clients, checklists, and importing your client list.
+- **Reaching clients** — texting from your own number, the online booking page, and website forms.
 
-Each step opens the real page with a banner across the top — *You're setting up your workspace* — and a **Back to setup** button, so you never lose your place.
-
-A collapsed panel, *New to Sollos? Here's how it works in 60 seconds*, explains the loop: clients, then jobs, then your crew works the field app, then invoice and get paid.
+Each card says what it's for and about how long it takes, shows **Done** once it is, and has a link to the page that sets it up and **Read the guide** for its help guide. Pages you open from a card show a banner — *You're setting up your workspace* — with a **Back to setup** button.
 
 ## Finishing setup
 
-The button at the bottom changes as you go:
-
-- **Skip setup for now** — while the essentials aren't all done.
-- **I'm ready — go to dashboard** — once the five essentials are done.
-- **Go to dashboard** — once all eight are done.
-
-All three do the same thing: they mark setup finished for the whole company. After that the Get started link and the dashboard banner are gone and the checklist page sends you to the dashboard — it doesn't come back. Everything it pointed to is still in the sidebar and **Settings**, so nothing is lost by skipping.
+**Go to the dashboard** after step six, or **Finish setup** at the bottom of the overview, marks setup finished for the whole company. That takes **Get started** out of the sidebar and the banner off the dashboard. The setup guide itself stays at **Help → Setup guide**, with everything you skipped still waiting.
 
 ## A good order to set things up
 
-The checklist is the minimum. Owners who do these first, in roughly this order, avoid fixing things later. All of them are in **Settings** (owners and admins).
+The guided steps are the minimum. Owners who do these, in roughly this order, avoid fixing things later. All of them are in **Settings** (owners and admins).
 
 1. **Timezone** — new companies start on Eastern time (Toronto). If you're anywhere else, change it in [Settings → Timezone](/app/settings/timezone) *before* booking anything: booking times and recurring schedules are read in this zone, and changing it later doesn't move bookings you already made.
 2. **Currency, tax & holidays** — how amounts display, the default sales tax on new invoices, and which region's statutory holidays mark the scheduler.
@@ -67,15 +61,15 @@ Company-wide settings are covered together in [Company settings](help:company-se
 
 ## Common questions
 
-**Where did Get started go?** Someone pressed **Skip setup for now**, **I'm ready — go to dashboard**, or **Go to dashboard**. That marks setup finished for the company and the checklist doesn't return. Every step it linked to is still in the sidebar or **Settings**.
+**Where did Get started go?** Someone pressed **Go to the dashboard** at the end of the guide, or **Finish setup** on the overview. That marks setup finished for the company and takes the link out of the sidebar. The guide is still at **Help → Setup guide**.
 
-**Why does Sollos keep opening the setup page?** A company that hasn't finished setup and has no clients opens on the checklist. Add a client, or press **Skip setup for now**.
+**Why does Sollos keep opening the setup page?** A company that hasn't finished setup and has no clients opens on the setup guide. Add a client, or finish setup with **Go to the dashboard** at the end of the guide.
 
 **"Invite your team" is ticked but I never invited anyone. Why?** It ticks when anyone besides you is on the team or an invitation exists — for example a co-owner or someone added manually.
 
 **Will my clients get emails while I'm setting up?** Not from automations — every automation is off until you switch it on. Things you send yourself, such as pressing send on an invoice or estimate, do go out.
 
-**Can an admin do the setup?** Yes. Owners and admins see the checklist and can finish it. Managers don't see it.
+**Can an admin do the setup?** Yes. Owners and admins see the setup guide and can finish it. Managers don't see it.
 
 **I booked jobs before fixing the time zone. Are they wrong?** Changing the time zone doesn't move existing bookings, so check the ones you made under the wrong zone and correct their times by hand.
 `,

@@ -14,7 +14,7 @@ export const metadata = { title: "Services" };
  * A new company starts with NO services, by design: each owner names
  * what they sell (Brian, 2026-12-02). Companies that existed in May 2026
  * got 8 baseline services from a one-off migration; nothing seeds them
- * since. The Get started checklist's first step sends owners here,
+ * since. The setup guide's second step adds them (/app/setup),
  * because the booking form can't save without a service. Owners can
  * rename, edit pricing/duration defaults, archive, and add their own.
  *

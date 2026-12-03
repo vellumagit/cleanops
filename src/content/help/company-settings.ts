@@ -26,7 +26,7 @@ On a phone, the top of Settings also has the card that installs Sollos on your h
 
 ## Services
 
-[Settings → Services](/app/settings/services) is the list of services that appear in the **Service** dropdown when you create a booking or a contract. A new company starts with none: you add the services you sell (a standard clean, a deep clean, window cleaning, office turnover, anything), each with its usual length and price. A booking can't be saved without one, so this is the first step of **Get started**. You can rename, edit or archive a service at any time.
+[Settings → Services](/app/settings/services) is the list of services that appear in the **Service** dropdown when you create a booking or a contract. A new company starts with none: you add the services you sell (a standard clean, a deep clean, window cleaning, office turnover, anything), each with its usual length and price. A booking can't be saved without one, so the setup guide asks for them in its second step. You can rename, edit or archive a service at any time.
 
 Click **Add service**, or **Edit** on an existing one. Each service has:
 

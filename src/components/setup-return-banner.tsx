@@ -12,6 +12,14 @@ import { ArrowLeft, Sparkles } from "lucide-react";
  * This renders in the app layout once — it stays hidden on every page
  * unless the URL has ?from=setup, in which case it pins to the top.
  */
+const BOUNCES_BACK = [
+  "/app/clients/new",
+  "/app/bookings/new",
+  "/app/invoices/new",
+  "/app/settings/branding",
+  "/app/settings/payment-methods",
+];
+
 export function SetupReturnBanner() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -28,11 +36,12 @@ export function SetupReturnBanner() {
           <span className="truncate">
             <span className="font-medium">You&rsquo;re setting up your workspace.</span>{" "}
             <span className="hidden text-indigo-700/80 dark:text-indigo-300/80 sm:inline">
-              {/* Services is the one step that doesn't bounce back on save:
-                  owners add several in a row, so it waits for them. */}
-              {pathname.startsWith("/app/settings/services")
-                ? "Add each service you offer, then head back."
-                : "Finish this step and we’ll bring you back."}
+              {/* Only these forms send you back on save. Everywhere else the
+                  button on the right is the way back, so say that instead
+                  of promising a return that won’t happen. */}
+              {BOUNCES_BACK.some((p) => pathname.startsWith(p))
+                ? "Finish this step and we’ll bring you back."
+                : "Head back when you’re done here."}
             </span>
           </span>
         </div>

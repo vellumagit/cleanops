@@ -476,29 +476,86 @@ describe.skipIf(!hasPostgrest)("finishing setup", () => {
     expect(audit.map((a) => a.after)).toEqual([{ onboarding_completed: true }]);
   });
 
-  it("a new company is sent to add its services first, and the step ticks once one is active", async () => {
-    // New companies start with no services by design, and the booking form
-    // can't save without one — so the checklist leads with it (2026-12-02).
+  it("the setup guide's six steps save through the same actions as the full pages", async () => {
+    // New companies start with no services by design, and a booking can't be
+    // saved without one, so the guide adds them before the first job.
     const c = await company();
+    const g = await import("@/app/app/setup/guide-actions");
+    const org = async () =>
+      (await api.sql<Record<string, unknown>>(
+        "select timezone, currency_code, default_tax_rate_bps, default_tax_label, automations_enabled from public.organizations where id = $1",
+        [c.org],
+      ))[0];
+
+    // 1. Your company. A manager changes nothing.
+    const before = await org();
+    await as(c.olha, () => g.saveCompanyBasicsAction({ timezone: "America/Vancouver", currency: "USD", taxRate: "7", taxLabel: "PST" })).catch(() => null);
+    expect(await org()).toEqual(before);
+    expect(await as(c.owner, () => g.saveCompanyBasicsAction({ timezone: "Mars/Olympus", currency: "CAD", taxRate: "5", taxLabel: "GST" }))).toMatchObject({ ok: false });
+    expect(await as(c.owner, () => g.saveCompanyBasicsAction({ timezone: "America/Vancouver", currency: "CAD", taxRate: "5", taxLabel: "GST" }))).toEqual({ ok: true });
+    expect(await org()).toMatchObject({ timezone: "America/Vancouver", currency_code: "CAD", default_tax_rate_bps: 500, default_tax_label: "GST" });
+
+    // 2. Your services. A repeated name stops there and says which.
+    expect(
+      await as(c.owner, () =>
+        g.saveServicesAction([
+          { name: "Standard clean", category: "standard", minutes: "120", price: "160" },
+          { name: "", category: "other", minutes: "120", price: "" },
+          { name: "Deep clean", category: "deep", minutes: "240", price: "" },
+        ]),
+      ),
+    ).toEqual({ ok: true, saved: 2 });
+    expect(await as(c.owner, () => g.saveServicesAction([{ name: "Deep clean", category: "deep", minutes: "240", price: "" }]))).toMatchObject({
+      ok: false,
+      error: expect.stringContaining("Deep clean"),
+    });
+    const services = await api.sql<{ id: string; name: string; default_price_cents: number | null }>(
+      "select id, name, default_price_cents from public.service_types where organization_id = $1 order by sort_order",
+      [c.org],
+    );
+    expect(services.map((s) => [s.name, s.default_price_cents])).toEqual([["Standard clean", 16000], ["Deep clean", null]]);
+
+    // 3. First client. A name is needed.
+    expect(await as(c.owner, () => g.saveFirstClientAction({ name: "", phone: "", email: "", address: "" }))).toMatchObject({ ok: false });
+    expect(await as(c.owner, () => g.saveFirstClientAction({ name: "Dana Whitfield", phone: "", email: "dana@example.test", address: "12 Elm St" })), api.log()).toEqual({ ok: true });
+    const [client] = await api.sql<{ id: string }>("select id from public.clients where organization_id = $1 and name = 'Dana Whitfield'", [c.org]);
+    expect(client).toBeTruthy();
+
+    // 4. First job. Unpriced and not marked free is refused in words.
+    const day = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
+    const job = { clientId: client.id, serviceId: services[0].id, when: `${day}T09:00`, minutes: "120", price: "", free: false, assignedTo: "" };
+    expect(await as(c.owner, () => g.saveFirstBookingAction(job))).toMatchObject({ ok: false, error: expect.stringContaining("price") });
+    expect(await as(c.owner, () => g.saveFirstBookingAction({ ...job, serviceId: "00000000-0000-4000-8000-000000000000", price: "160" }))).toEqual({ ok: false, error: "Pick one of your services." });
+    expect(await as(c.owner, () => g.saveFirstBookingAction({ ...job, price: "160" })), api.log()).toEqual({ ok: true });
+    const bookings = await api.sql<Record<string, unknown>>(
+      "select service_type_id, service_type_label, total_cents, address, status from public.bookings where organization_id = $1",
+      [c.org],
+    );
+    expect(bookings).toEqual([{ service_type_id: services[0].id, service_type_label: "Standard clean", total_cents: 16000, address: "12 Elm St", status: "confirmed" }]);
+
+    // 5. Your team.
+    expect(await as(c.owner, () => g.sendInvitesAction([{ name: "Bea Novak", email: "bea.setup@example.test", role: "employee" }])), api.log()).toMatchObject({ ok: true, sent: 1 });
+    expect((await api.sql("select 1 from public.invitations where organization_id = $1 and email = 'bea.setup@example.test'", [c.org])).length).toBe(1);
+
+    // 6. What clients hear.
+    expect((await org()).automations_enabled).toBe(false);
+    expect(await as(c.owner, () => g.chooseClientMessagesAction("essentials"))).toEqual({ ok: true });
+    expect((await org()).automations_enabled).toBe(true);
+
+    // The overview shows where it all stands, and stays open after setup is
+    // finished: the old checklist redirected away for good.
     const { renderToStaticMarkup } = await import("react-dom/server");
     const { default: SetupPage } = await import("@/app/app/setup/page");
-    const render = async () => {
-      const page = await as(c.owner, () => SetupPage());
+    const overview = async () => {
+      const page = await as(c.owner, () => SetupPage({ searchParams: Promise.resolve({ view: "all" }) }));
       if ("redirected" in (page as object)) throw new Error(`setup redirected to ${(page as { redirected: string }).redirected}`);
       return renderToStaticMarkup(page as React.ReactElement);
     };
-    const done = (html: string) => Number(/(\d+)\/8/.exec(html)?.[1]);
-
-    const before = await render();
-    const steps = [...before.matchAll(/<h3[^>]*>(Add the services you offer|Add your first client|Schedule a cleaning job)<\/h3>/g)].map((m) => m[1]);
-    expect(steps.slice(0, 3), "services comes before the client and the booking").toEqual(["Add the services you offer", "Add your first client", "Schedule a cleaning job"]);
-    expect(before).toContain('href="/app/settings/services?from=setup"');
-
-    // An archived service doesn't count: it can't be booked.
-    await api.sql("insert into public.service_types (organization_id, name, is_active) values ($1, 'Old clean', false)", [c.org]);
-    expect(done(await render())).toBe(done(before));
-    await api.sql("insert into public.service_types (organization_id, name, default_duration_minutes) values ($1, 'Standard clean', 120)", [c.org]);
-    expect(done(await render())).toBe(done(before) + 1);
+    const html = await overview();
+    expect(html).toContain("6 of 6 done");
+    expect(html).toContain("Set up the rest");
+    await as(c.owner, () => setup.completeOnboardingAction());
+    expect(await overview()).toContain("Set up the rest");
   });
 
   it("an admin finishing setup really finishes it", async () => {

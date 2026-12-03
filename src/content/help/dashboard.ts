@@ -108,7 +108,7 @@ When the alert is about a cleaner who is also told directly (the "hasn't clocked
 
 **Why doesn't Today's revenue match today's bookings?** It only counts jobs that are completed. Jobs still scheduled or in progress are in the count underneath but not in the money.
 
-**Why does Sollos keep sending me to Get started?** A company with no clients that hasn't finished setup opens on the checklist. Add your first client, or press **Skip setup for now**.
+**Why does Sollos keep sending me to Get started?** A company with no clients that hasn't finished setup opens on the setup guide. Add your first client, or press **Go to the dashboard** at the end of the guide. See [Setting up your company](help:first-steps).
 
 **Can a manager see the money?** Only if their **Invoices & estimates** access is on. With it off, the revenue and outstanding-invoice cards are replaced by job counts.
 `,

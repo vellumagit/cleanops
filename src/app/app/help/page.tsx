@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronRight, Lightbulb } from "lucide-react";
+import { ChevronRight, Lightbulb, Rocket } from "lucide-react";
 import { requireMembership } from "@/lib/auth";
 import { PageShell } from "@/components/page-shell";
 import { HELP_ARTICLES, HELP_SECTIONS, searchHelp } from "@/content/help";
@@ -14,7 +14,8 @@ export default async function HelpPage({
 }: {
   searchParams: Promise<{ q?: string | string[] }>;
 }) {
-  await requireMembership(["owner", "admin", "manager"]);
+  const membership = await requireMembership(["owner", "admin", "manager"]);
+  const canSetUp = membership.role === "owner" || membership.role === "admin";
   const sp = await searchParams;
   const query = (Array.isArray(sp.q) ? sp.q[0] : sp.q ?? "").slice(0, 200).trim();
   const results = query ? searchHelp(query) : [];
@@ -49,6 +50,26 @@ export default async function HelpPage({
             }
           />
         ) : (
+          <>
+          {/* The setup guide's permanent home. The sidebar's Get started
+              link goes away once setup is finished; this doesn't. */}
+          {canSetUp && (
+            <Link
+              href="/app/setup?view=all"
+              className="flex items-center gap-4 rounded-xl border border-indigo-200 bg-gradient-to-r from-indigo-50 to-violet-50 px-4 py-3 transition-shadow hover:shadow-md dark:border-indigo-900/40 dark:from-indigo-950/30 dark:to-violet-950/30"
+            >
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 to-violet-500 text-white">
+                <Rocket className="h-4 w-4" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold">Setup guide</span>
+                <span className="block text-xs text-muted-foreground">
+                  Walks you through getting running, then everything else a company sets up once, with what&apos;s done and what&apos;s left.
+                </span>
+              </span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+            </Link>
+          )}
           <div className="grid gap-6 sm:grid-cols-2">
             {HELP_SECTIONS.map((section) => {
               const articles = HELP_ARTICLES.filter((a) => a.section === section);
@@ -80,6 +101,7 @@ export default async function HelpPage({
               );
             })}
           </div>
+          </>
         )}
 
         <div className="flex items-start gap-3 rounded-lg border border-border bg-muted/20 p-4">
