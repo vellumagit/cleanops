@@ -34,7 +34,8 @@ To turn it off, press **Remove** next to the authenticator under **Active authen
 - **Plans** — Starter (up to 3 cleaners), Team (up to 10), Growth (up to 25), and Enterprise (25 or more, priced by quote — **Contact sales**). Prices are on the page.
 - **Starting** — a new company gets a 14-day free trial with no card needed. Press **Start Team trial** (or **Start** on another plan) to subscribe.
 - **Changing your plan, card, or cancelling** — press **Manage in Stripe**. Upgrades and downgrades are prorated automatically, and that's also where you download Sollos invoices and update your payment method.
-- **Promo code** — type it under **Promo code** and press **Redeem**.
+- **Velluma code** — if you work with Velluma, type the code they gave you under **Working with Velluma?** and press **Unlock my free year**.
+- **Discount code for a paid plan** — pick your plan, then press **Add promotion code** on the payment page.
 
 If the page says *Billing isn't switched on for this workspace yet*, nothing there will charge you.
 
