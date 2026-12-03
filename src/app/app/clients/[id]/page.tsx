@@ -1235,7 +1235,7 @@ function GbpReviewPanel({
             : missingEmail
               ? "this client has no email on file"
               : "your Google review URL isn't configured"}
-          . {missingOrgUrl && "Add it in Settings → Branding. "}
+          . {missingOrgUrl && "Add it under Google review request in Settings → Automations → Messages to clients. "}
           {missingEmail && "Add an email to this client to unblock."}
         </p>
       )}

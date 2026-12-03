@@ -3,7 +3,7 @@
  *
  * Runs daily. Finds overdue, unpaid invoices whose last reminder is NULL or
  * older than 7 days, and emails the client a polite reminder. Per-org
- * toggleable via /app/settings/automations → invoice_overdue_reminder.
+ * toggleable via /app/settings/automations/clients → invoice_overdue_reminder.
  *
  * Protected by CRON_SECRET — Vercel passes this in the Authorization header.
  */

@@ -59,14 +59,18 @@ export async function updateThresholdAction(
   const field = raw as ThresholdField;
   const rule = THRESHOLD_FIELDS[field];
 
-  const value = rule.nullable
+  const max = "max" in rule ? rule.max : undefined;
+  const parsed = rule.nullable
     ? parseNullableInt(formData.get("value"), rule.min)
     : parseRequiredInt(formData.get("value"), rule.min);
+  // Past the column's own CHECK: refused here in words, not by the database.
+  const value = parsed != null && max !== undefined && parsed > max ? undefined : parsed;
   if (value === undefined) {
+    const range = max !== undefined ? `between ${rule.min} and ${max}` : `of at least ${rule.min}`;
     return {
       error: rule.nullable
-        ? `Enter a whole number of at least ${rule.min}, or leave it blank for never.`
-        : `Enter a whole number of at least ${rule.min}.`,
+        ? `Enter a whole number ${range}, or leave it blank for never.`
+        : `Enter a whole number ${range}.`,
     };
   }
 

@@ -1259,8 +1259,7 @@ export function BookingForm({
             <span className="font-medium text-foreground">
               Hours are divided evenly across the crew
             </span>{" "}
-            for all team jobs (Settings → Payroll → Payroll &amp; timesheet
-            automations). Each cleaner will see their share (job length ÷ crew)
+            for all team jobs (Settings → How the team works). Each cleaner will see their share (job length ÷ crew)
             in the field app.
           </p>
         ) : (

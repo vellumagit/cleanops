@@ -109,7 +109,7 @@ Forms can post straight from a visitor's browser. Each visitor's address is limi
 
 ### Lead alerts
 
-The top of the page has the two lead alerts: **Email me when a lead comes in** (on by default, and it keeps working even when the automations master switch is off) and **Text me when a lead comes in** (needs texting turned on). Both are covered in [Automations](help:automations#switches-on-other-settings-pages).
+The page shows whether the two lead alerts are on: **Email me when a lead comes in** (on by default, and it keeps working even when the automations master switch is off) and **Text me when a lead comes in** (needs texting turned on). Their switches are on **Settings → Automations → Alerts to the office**; both are covered in [Automations](help:automations#every-switch-on-alerts-to-the-office).
 
 ## Common questions
 

@@ -6,8 +6,7 @@ import { PageShell } from "@/components/page-shell";
 import { buttonVariants } from "@/components/ui/button";
 import type { PaySchedule } from "@/lib/pay-schedule";
 import { PayScheduleForm } from "./pay-schedule-form";
-import { SatelliteAutomations } from "@/app/app/settings/automations/satellite-automations";
-import { PAYROLL_AUTOMATIONS } from "@/app/app/settings/automations/satellite-registry";
+import { RelatedAutomations } from "@/app/app/settings/automations/related-automations";
 
 export const metadata = { title: "Payroll & timesheets" };
 
@@ -98,9 +97,9 @@ export default async function PayrollSettingsPage() {
           </ul>
         </section>
 
-        <SatelliteAutomations
-          title="Payroll & timesheet automations"
-          items={PAYROLL_AUTOMATIONS}
+        <RelatedAutomations
+          organizationId={membership.organization_id}
+          keys={["shift_clock_out_reminder", "overtime_warning", "pto_status_notify", "payroll_paid_receipt"]}
         />
       </div>
     </PageShell>

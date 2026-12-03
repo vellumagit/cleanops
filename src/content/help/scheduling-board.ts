@@ -51,7 +51,7 @@ When there's a gap, an amber **Needs coverage** panel sits at the top of the boa
 
 - **Working hours** — cleaners can submit the hours they work in the field app (**Profile → My availability**; see [Availability & time off](help:availability-and-time-off)). On the week view they show as a green dashed chip with the hours in that person's day; on the day view, beside their name at the top of their column. A specific day marked off beats their standing weekly hours. No chip just means nothing was submitted — unknown, not unavailable.
 - **Days off** — approved time off and days marked unavailable shade the cleaner's day grey ("Employee is off this day"). On a phone, the day timeline lists who is off.
-- **Statutory holidays** — once a region is picked in [Settings → Currency, tax & holidays](/app/settings/currency), the holiday's name shows in violet on that day in every view. It's a label, not a block: you can still book the day. Holidays are worked out from the region (province-level rules included); no calendar account is involved.
+- **Statutory holidays** — once a region is picked in [Settings → Time, money & holidays](/app/settings/currency), the holiday's name shows in violet on that day in every view. It's a label, not a block: you can still book the day. Holidays are worked out from the region (province-level rules included); no calendar account is involved.
 
 The booking form uses the same information to show who is free when you pick a crew; see [Bookings](help:bookings).
 
@@ -94,7 +94,7 @@ Connect Google Calendar under [Settings → Integrations](/app/settings/integrat
 
 **Why doesn't a cleaner show any availability?** They haven't submitted hours in the field app. No chip means unknown, not unavailable.
 
-**Can I stop holidays showing?** They show for the region picked in Settings → Currency, tax & holidays. They're labels only and never stop you booking.
+**Can I stop holidays showing?** They show for the region picked in Settings → Time, money & holidays. They're labels only and never stop you booking.
 
 **Why don't I see my Google events on the Calendar?** The **Google Cal** button only appears once Google Calendar is connected under Settings → Integrations and there are events in the range shown.
 `,

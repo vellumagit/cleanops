@@ -1,5 +1,4 @@
-import { SatelliteAutomations } from "@/app/app/settings/automations/satellite-automations";
-import { RECURRING_INVOICE_AUTOMATIONS } from "@/app/app/settings/automations/satellite-registry";
+import { RelatedAutomations } from "@/app/app/settings/automations/related-automations";
 import Link from "next/link";
 import { ArrowLeft, Plus, Pause, Play, Pencil, Trash2 } from "lucide-react";
 import { requireMembership } from "@/lib/auth";
@@ -193,10 +192,7 @@ export default async function RecurringInvoicesPage() {
       )}
 
       <div className="mt-8">
-        <SatelliteAutomations
-          title="Recurring invoice automation"
-          items={RECURRING_INVOICE_AUTOMATIONS}
-        />
+        <RelatedAutomations organizationId={membership.organization_id} keys={["auto_recurring_invoices"]} />
       </div>
     </PageShell>
   );

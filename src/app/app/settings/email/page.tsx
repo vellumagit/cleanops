@@ -5,8 +5,16 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { PageShell } from "@/components/page-shell";
 import { SenderEmailForm } from "./sender-email-form";
 import { ContactInfoForm } from "./contact-info-form";
+import { CompanyNameForm } from "./company-name-form";
 
-export const metadata = { title: "Email & contact info" };
+export const metadata = { title: "Company profile" };
+
+/**
+ * Settings → Company profile (was "Email & contact info" until 2026-12-02):
+ * the company's name, the address its emails come from, and how clients
+ * reach it. The address stayed /app/settings/email so links in sent emails
+ * (sender verification) keep working.
+ */
 
 export default async function EmailSettingsPage() {
   const membership = await requireMembership(["owner", "admin"]);
@@ -15,12 +23,13 @@ export default async function EmailSettingsPage() {
   const { data } = await admin
     .from("organizations")
     .select(
-      "sender_email, sender_email_verified_at, contact_email, contact_phone",
+      "name, sender_email, sender_email_verified_at, contact_email, contact_phone",
     )
     .eq("id", membership.organization_id)
     .maybeSingle();
 
   const org = data as {
+    name: string | null;
     sender_email: string | null;
     sender_email_verified_at: string | null;
     contact_email: string | null;
@@ -29,8 +38,8 @@ export default async function EmailSettingsPage() {
 
   return (
     <PageShell
-      title="Email & contact info"
-      description="How you email clients, and how they reach you back."
+      title="Company profile"
+      description="Your company's name, the address your emails come from, and how clients reach you."
       actions={
         <Link
           href="/app/settings"
@@ -43,6 +52,14 @@ export default async function EmailSettingsPage() {
     >
       <div className="space-y-10">
         <section>
+          <h2 className="text-sm font-semibold">Company name</h2>
+          <p className="mb-4 mt-0.5 text-xs text-muted-foreground">
+            The name clients see on every email and invoice.
+          </p>
+          <CompanyNameForm currentName={org?.name ?? membership.organization_name} />
+        </section>
+
+        <section className="border-t border-border pt-8">
           <h2 className="text-sm font-semibold">Sender email</h2>
           <p className="mb-4 mt-0.5 text-xs text-muted-foreground">
             The From address on invoices, booking confirmations, and review

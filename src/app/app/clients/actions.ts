@@ -813,7 +813,7 @@ async function setGbpState(id: string, action: GbpAction): Promise<void> {
     const missing: string[] = [];
     if (!existingRow.email) missing.push("client email");
     if (!existingRow.organization?.google_review_url) {
-      missing.push("organization's Google review URL (Settings → Branding)");
+      missing.push("organization's Google review URL (Settings → Automations → Messages to clients)");
     }
     if (missing.length > 0) {
       console.warn(

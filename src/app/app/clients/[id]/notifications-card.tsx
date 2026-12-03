@@ -161,12 +161,12 @@ export function ClientNotificationsCard({
       )}
 
       <p className="mt-3 text-[11px] text-muted-foreground">
-        Client messages and the per-client manager live in{" "}
+        The client messages and the per-client manager live in{" "}
         <Link
-          href="/app/settings/automations"
+          href="/app/settings/automations/clients"
           className="underline underline-offset-2 hover:text-foreground"
         >
-          Settings → Client messages
+          Settings → Automations → Messages to clients
         </Link>
         . This card is what this client actually gets.
       </p>

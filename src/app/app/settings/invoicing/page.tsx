@@ -1,7 +1,6 @@
-import { SatelliteAutomations } from "@/app/app/settings/automations/satellite-automations";
+import { RelatedAutomations } from "@/app/app/settings/automations/related-automations";
 import type { SendMode } from "@/lib/invoice-send-schedule";
 import { getOrgTimezone } from "@/lib/org-timezone";
-import { INVOICING_AUTOMATIONS } from "@/app/app/settings/automations/satellite-registry";
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import { requireMembership } from "@/lib/auth";
@@ -48,7 +47,7 @@ export default async function InvoicingSettingsPage() {
   return (
     <PageShell
       title="Invoicing"
-      description="When invoices are drafted and sent, the morning review, and auto-void."
+      description="When drafted invoices are sent for you: the time, the rhythm, and the hold."
       actions={
         <Link
           href="/app/settings"
@@ -65,8 +64,9 @@ export default async function InvoicingSettingsPage() {
           Sends drafted invoices for you at a set time — with a hold /
           send-now escape hatch on every draft, and an optional morning digest
           so you can review before anything goes out. Drafting itself is the{" "}
-          <strong>Auto-draft invoice on job complete</strong> switch below;
-          without it, auto-send only sends drafts you make yourself.
+          <strong>Auto-draft invoice on job complete</strong> switch (Settings →
+          Automations → Done for you, listed below); without it, auto-send only
+          sends drafts you make yourself.
         </p>
         <InvoicingForm
           enabled={Boolean(org?.invoice_auto_send_enabled)}
@@ -90,9 +90,16 @@ export default async function InvoicingSettingsPage() {
       </p>
 
       <section className="mt-10 border-t border-border pt-8">
-        <SatelliteAutomations
-          title="Invoicing automations"
-          items={INVOICING_AUTOMATIONS}
+        <RelatedAutomations
+          organizationId={membership.organization_id}
+          keys={[
+            "auto_invoice_on_job_complete",
+            "auto_void_overdue_invoices",
+            "invoice_review_digest",
+            "stripe_payout_alert",
+            "invoice_overdue_reminder",
+            "invoice_paid_receipt",
+          ]}
         />
       </section>
     </PageShell>

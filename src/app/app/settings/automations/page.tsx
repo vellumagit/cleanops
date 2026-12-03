@@ -1,32 +1,24 @@
 import Link from "next/link";
-import { ChevronLeft, Users, Sparkles, TriangleAlert } from "lucide-react";
+import { Bell, ChevronLeft, ChevronRight, HardHat, Settings2, Sparkles, Users, Building2, Wand2 } from "lucide-react";
 import { requireMembership } from "@/lib/auth";
-import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { PageShell } from "@/components/page-shell";
 import { SubmitButton } from "@/components/submit-button";
-import { setOrgContactDefaultAction, applyAutomationPresetAction } from "./actions";
-import { ClientAutomationMatrix, type MatrixClientRow } from "./client-matrix";
-import {
-  AutomationStageList,
-  CLIENT_STAGES,
-  MasterSwitchBanner,
-  OtherAutomationPages,
-  QuietModeCard,
-} from "./automation-catalog";
-import {
-  EMPTY_THRESHOLDS,
-  THRESHOLD_SELECT,
-  type ThresholdValues,
-} from "@/app/app/settings/thresholds/threshold-fields";
+import { applyAutomationPresetAction } from "./actions";
+import { AutomationTabs, MasterSwitchBanner, QuietModeCard, countOn } from "./automation-catalog";
+import { AUTOMATION_PAGES, type AutomationPageId } from "./automation-pages";
+import { loadAutomationOrg } from "./audience-page";
 
-export const metadata = { title: "Client messages" };
+export const metadata = { title: "Automations" };
 
 /**
- * Settings → Client messages: everything Sollos says to clients, in the order
- * a job lives (won, booked, the day before, done and paid, growing), plus who
- * receives them. The team half of what used to be one Automations page lives
- * at /app/settings/team-alerts; the address here stayed, so links in emails,
- * notices and the help guides keep working.
+ * Settings → Automations: the switch that covers every automation, quiet
+ * mode, the presets, and one card per audience page (automation-pages.ts).
+ *
+ * This address was "Client messages" until 2026-12-02 and kept the master
+ * switch on a page about clients (Brian: "why is all my internal automation
+ * organized under client messages?"). The client messages themselves moved
+ * to /app/settings/automations/clients; links to this address (the banner,
+ * emails, #quiet-mode) still land on the switches they meant.
  */
 
 /** The three starting bundles. Key sets live in actions.ts. */
@@ -35,71 +27,43 @@ const PRESET_CARDS = [
     preset: "essentials",
     label: "The essentials",
     blurb:
-      "Confirm bookings, remind the day before, draft + chase invoices, receipt on payment. 8 automations.",
+      "Confirm bookings, remind the day before, draft + chase invoices, receipt on payment, and tell a cleaner about a new job. 8 automations.",
     recommended: true,
   },
   {
     preset: "full_service",
     label: "Full service",
     blurb:
-      "Essentials plus reviews, rebooking nudges, estimate follow-ups, crew schedules, and digests. 18 automations.",
+      "Essentials plus reviews, rebooking nudges, estimate follow-ups, crew schedules, office digests and completing past visits. 18 automations.",
     recommended: false,
   },
   {
     preset: "custom",
     label: "I'll pick myself",
-    blurb: "Turns automations on but enables nothing — choose one by one.",
+    blurb: "Turns automations on but enables nothing — choose one by one on the pages below.",
     recommended: false,
   },
 ];
 
-export default async function ClientMessagesPage() {
+const PAGE_ICON: Record<AutomationPageId, typeof Users> = {
+  clients: Users,
+  crew: HardHat,
+  office: Building2,
+  "done-for-you": Wand2,
+};
+
+export default async function AutomationsOverviewPage() {
   const membership = await requireMembership(["owner", "admin"]);
-  const admin = createSupabaseAdminClient();
-
-  const [{ data: org }, { data: clientRows }] = await Promise.all([
-    admin
-      .from("organizations")
-      .select(
-        `automation_settings, default_contact_preference, automations_enabled, quiet_mode, sms_enabled, ${THRESHOLD_SELECT}`,
-      )
-      .eq("id", membership.organization_id)
-      .maybeSingle() as unknown as Promise<{
-      data:
-        | ({
-            automation_settings: Record<string, { enabled: boolean }>;
-            default_contact_preference: string | null;
-            automations_enabled: boolean | null;
-            quiet_mode: boolean | null;
-            sms_enabled: boolean | null;
-          } & ThresholdValues)
-        | null;
-    }>,
-    // The per-client manager — active clients only.
-    admin
-      .from("clients")
-      .select("id, name, email, phone, sms_opted_in, contact_preference, contact_overrides")
-      .eq("organization_id", membership.organization_id)
-      .is("archived_at", null)
-      .order("name", { ascending: true })
-      .limit(500) as unknown as Promise<{ data: MatrixClientRow[] | null }>,
-  ]);
-
+  const org = await loadAutomationOrg(membership.organization_id);
   const settings = org?.automation_settings ?? {};
-  const contactDefault = org?.default_contact_preference ?? "email";
   const masterOn = org?.automations_enabled === true;
-  const smsEnabled = org?.sms_enabled === true;
-  const enabledCount = Object.values(settings).filter(
-    (v) => (v as { enabled?: boolean })?.enabled === true,
-  ).length;
-  const houseDefault = (
-    ["email", "sms", "both", "none"].includes(contactDefault) ? contactDefault : "email"
-  ) as "email" | "sms" | "both" | "none";
+  const counts = AUTOMATION_PAGES.map((p) => ({ page: p, ...countOn(p, settings) }));
+  const enabledCount = counts.reduce((n, c) => n + c.on, 0);
 
   return (
     <PageShell
-      title="Client messages"
-      description="Everything Sollos says to your clients — confirmations, reminders, invoices, review asks — and who receives it."
+      title="Automations"
+      description="Everything Sollos does by itself, sorted by who it reaches. One switch here covers them all."
       actions={
         <Link
           href="/app/settings"
@@ -110,40 +74,48 @@ export default async function ClientMessagesPage() {
         </Link>
       }
     >
+      <AutomationTabs current="overview" />
       <MasterSwitchBanner masterOn={masterOn} enabledCount={enabledCount} />
       <QuietModeCard quiet={org?.quiet_mode === true} />
-      <OtherAutomationPages current="client" />
 
-      {/* HOW IT WORKS — the decision chain, permanently visible. */}
-      <div className="mb-6 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/30 px-4 py-3 text-[11px] text-muted-foreground">
-        <span className="mr-1">How a client message decides to send:</span>
-        <span className="rounded-md border border-border bg-background px-2 py-1 font-medium text-foreground">
-          1 · Message turned on below
-        </span>
-        <span aria-hidden>→</span>
-        <span className="rounded-md border border-border bg-background px-2 py-1 font-medium text-foreground">
-          2 · That client&apos;s settings
-        </span>
-        <span aria-hidden>→</span>
-        <span className="rounded-md border border-border bg-background px-2 py-1 font-medium text-foreground">
-          3 · Texts need the client&apos;s opt-in
-        </span>
-        <span className="basis-full text-[11px]">
-          Delivery is decided by the house default plus each client&apos;s own
-          settings — in the per-client manager below or on{" "}
-          <Link href="/app/clients" className="underline underline-offset-2">
-            their client page
-          </Link>
-          .
-        </span>
-      </div>
+      <section className="mb-8" aria-labelledby="automation-pages">
+        <h2 id="automation-pages" className="mb-2 text-sm font-semibold">
+          By who it reaches
+        </h2>
+        <ul className="grid gap-2 sm:grid-cols-2">
+          {counts.map(({ page, on, total }) => {
+            const Icon = PAGE_ICON[page.id];
+            return (
+              <li key={page.id}>
+                <Link
+                  href={page.path}
+                  className="flex h-full items-center gap-4 rounded-lg border border-border bg-card p-4 transition-colors hover:bg-muted/50"
+                >
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-muted">
+                    <Icon className="h-5 w-5" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium">{page.title}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {on === 0 ? "None on" : `${on} of ${total} on`}
+                    </p>
+                  </div>
+                  <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
 
-      {/* PRESETS — the first decision is one click, not thirty-nine. */}
-      <div className="mb-8">
-        <p className="mb-2 text-xs font-medium text-muted-foreground">
-          Start from a preset — fine-tune anything after. Presets only turn
-          things on; they never switch off something you enabled. The larger
-          ones also switch on invoice drafting and a few team alerts.
+      {/* PRESETS — the first decision is one click, not forty-nine. */}
+      <section className="mb-8" aria-labelledby="presets">
+        <h2 id="presets" className="text-sm font-semibold">
+          Start from a preset
+        </h2>
+        <p className="mb-2 mt-0.5 text-xs text-muted-foreground">
+          Fine-tune anything after. Presets only turn things on; they never switch off something you enabled. They
+          reach across the pages above: the larger ones also tell your crew and the office, and do some bookkeeping.
         </p>
         <div className="grid gap-3 sm:grid-cols-3">
           {PRESET_CARDS.map((p) => (
@@ -173,87 +145,30 @@ export default async function ClientMessagesPage() {
             </form>
           ))}
         </div>
-      </div>
-
-      <section className="mb-10">
-        <div className="mb-3 flex items-start gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-sky-500/15">
-            <Users className="h-4 w-4 text-sky-600 dark:text-sky-400" />
-          </div>
-          <div>
-            <h2 className="text-sm font-semibold">Messages, in the order a job happens</h2>
-            <p className="text-xs text-muted-foreground">
-              Turn messages on here, then decide who receives them just below.
-            </p>
-          </div>
-        </div>
-        <AutomationStageList
-          stages={CLIENT_STAGES}
-          settings={settings}
-          masterOn={masterOn}
-          thresholds={org ?? EMPTY_THRESHOLDS}
-        />
-
-        {/* WHO RECEIVES THEM — the delivery dial for client messages. */}
-        <div className="mt-4 rounded-lg border border-border bg-card p-4">
-          <p className="text-sm font-medium">Default client notifications</p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            What a client gets unless their own setting says otherwise. Pick
-            &ldquo;No notifications&rdquo; to keep new clients silent until
-            you configure them one by one in the manager below.
-          </p>
-          <form action={setOrgContactDefaultAction} className="mt-3 flex flex-wrap items-center gap-2">
-            {[
-              { value: "email", label: "Email only" },
-              { value: "sms", label: "Text only" },
-              { value: "both", label: "Email + text" },
-              { value: "none", label: "No notifications" },
-            ].map((opt) => {
-              const active = contactDefault === opt.value;
-              return (
-                <button
-                  key={opt.value}
-                  type="submit"
-                  name="default_contact_preference"
-                  value={opt.value}
-                  className={`rounded-md border px-3 py-1.5 text-xs transition-colors ${
-                    active
-                      ? "border-foreground bg-muted font-medium text-foreground"
-                      : "border-border text-muted-foreground hover:bg-muted/50"
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </form>
-          <p className="mt-2 text-[11px] text-muted-foreground">
-            Texts only reach clients who have opted in to SMS, regardless of
-            this setting. Booking and billing messages can go by text; review
-            &amp; rebooking messages are email-only.
-          </p>
-          {contactDefault === "sms" && (
-            <p className="mt-2 flex items-start gap-1.5 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-800 dark:text-amber-300">
-              <TriangleAlert className="mt-0.5 h-3 w-3 shrink-0" />
-              <span>
-                With &ldquo;Text only&rdquo; as the default, review asks and
-                rebooking nudges never send to clients on the default — those
-                are email-only. Booking and billing texts only reach clients
-                who have opted in to SMS. Clients with their own email
-                setting are unaffected.
-              </span>
-            </p>
-          )}
-        </div>
-
-        <div className={`mt-4 ${masterOn ? "" : "pointer-events-none opacity-50"}`}>
-          <ClientAutomationMatrix
-            rows={clientRows ?? []}
-            smsEnabled={smsEnabled}
-            orgDefault={houseDefault}
-          />
-        </div>
       </section>
+
+      <div className="grid gap-x-6 gap-y-2 rounded-lg border border-border bg-muted/30 px-4 py-3 text-xs text-muted-foreground sm:grid-cols-2">
+        <p className="flex items-start gap-2">
+          <Bell className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          <span>
+            Which office alerts reach <em>you</em> is your own choice:{" "}
+            <Link href="/app/notifications/choices" className="underline underline-offset-2">
+              What alerts you
+            </Link>
+            .
+          </span>
+        </p>
+        <p className="flex items-start gap-2">
+          <Settings2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          <span>
+            The team feed and dividing crew hours are features, not automations:{" "}
+            <Link href="/app/settings/team" className="underline underline-offset-2">
+              How the team works
+            </Link>
+            .
+          </span>
+        </p>
+      </div>
     </PageShell>
   );
 }

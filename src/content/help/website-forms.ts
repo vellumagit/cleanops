@@ -65,9 +65,9 @@ When a submission comes in, Sollos looks for someone you already have with the s
 
 ## Lead alerts: email and text
 
-Both alerts have a switch at the top of **Settings → Website & lead forms**.
+Both alerts have a switch on **Settings → Automations → Alerts to the office**, under New business. Settings → Website & lead forms shows whether each is on.
 
-- **Email me when a lead comes in** is on by default. It keeps working even when your automations master switch is off, because a missed lead costs more than a stray email. It goes to every owner and admin, plus your company contact email from [Settings → Email & contact info](/app/settings/email). Turn it off there if you'd rather rely on the in-app notification.
+- **Email me when a lead comes in** is on by default. It keeps working even when your automations master switch is off, because a missed lead costs more than a stray email. It goes to every owner and admin, plus your company contact email from [Settings → Company profile](/app/settings/email). Turn it off there if you'd rather rely on the in-app notification.
 - **Text me when a lead comes in** is off until you turn it on, like every other text. It needs texting turned on (see [Texting](help:texting)). It goes to each owner's and admin's profile phone plus your company contact phone, and counts against your included texts. The text carries the person's name, phone or email, where they are, and the start of what they asked.
 
 ## Spam and limits
@@ -110,7 +110,7 @@ You can also pick **Instagram**, **Facebook**, **TikTok** or **WhatsApp** as the
 
 **Submissions stopped arriving.** Check the form shows **Active** on Settings → Website & lead forms. If someone pressed **Regenerate URL**, your website still has the old address. Copy the new one into your form.
 
-**Why didn't I get the lead email?** Check **Email me when a lead comes in** is on, and that your company contact email in Settings → Email & contact info is the inbox you watch. The lead is in Sollos either way: look on Leads or Requests.
+**Why didn't I get the lead email?** Check **Email me when a lead comes in** is on, and that your company contact email in Settings → Company profile is the inbox you watch. The lead is in Sollos either way: look on Leads or Requests.
 
 **A website lead was already my client. Did Sollos make a duplicate?** Not if they used the email you have on file. The submission attaches to their existing client record and doesn't turn them into a lead.
 

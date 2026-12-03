@@ -156,6 +156,29 @@ describe.skipIf(!hasPostgrest)("the automation switches", { timeout: 120_000 }, 
   });
 });
 
+describe.skipIf(!hasPostgrest)("the automation pages' Turn all of these on", { timeout: 120_000 }, () => {
+  it("each turns on exactly the switches on its own page, and the master switch with them", async () => {
+    const { applyAutomationPresetAction } = await import("@/app/app/settings/automations/actions");
+    const { pageKeys } = await import("@/app/app/settings/automations/automation-pages");
+    for (const page of ["crew", "office"] as const) {
+      const c = await company();
+      await api.sql("update public.organizations set automations_enabled = false, automation_settings = '{}'::jsonb where id = $1", [c.org]);
+      await as(c.owner, () => applyAutomationPresetAction(form({ preset: `page_${page}` })));
+      const after = await settings(c.org);
+      const on = Object.entries(after.s).filter(([, v]) => v?.enabled === true).map(([k]) => k).sort();
+      expect(on, page).toEqual([...pageKeys(page)].sort());
+      expect(after.master).toBe(true);
+    }
+    // Clients and Done for you have no bundle: the names are refused.
+    const c = await company();
+    const before = await settings(c.org);
+    await as(c.owner, () => applyAutomationPresetAction(form({ preset: "page_clients" })));
+    await as(c.owner, () => applyAutomationPresetAction(form({ preset: "page_done-for-you" })));
+    await as(c.owner, () => applyAutomationPresetAction(form({ preset: "team_office" })));
+    expect(await settings(c.org)).toEqual(before);
+  });
+});
+
 describe.skipIf(!hasPostgrest)("invoicing and payment settings", { timeout: 120_000 }, () => {
   it("auto-send saves its time and rhythm; a blank time is refused instead of becoming midnight", async () => {
     const { saveInvoiceAutoSendAction } = await import("@/app/app/settings/invoicing/actions");
@@ -209,18 +232,32 @@ describe.skipIf(!hasPostgrest)("company details", { timeout: 120_000 }, () => {
     const c = await company();
     const org = async () =>
       (await api.sql<Record<string, unknown>>(
-        `select brand_color, google_review_url, contact_email, contact_phone, default_tax_rate_bps, default_tax_label,
-                currency_code, timezone, archive_after_days, overtime_threshold_hours, booking_auto_complete_hours
+        `select name, brand_color, google_review_url, contact_email, contact_phone, default_tax_rate_bps, default_tax_label,
+                currency_code, timezone, archive_after_days, overtime_threshold_hours, booking_auto_complete_hours,
+                internal_review_delay_minutes, gbp_review_reminder_days, gbp_review_max_reminders
            from public.organizations where id = $1`,
         [c.org],
       ))[0];
 
-    expect(await as(c.owner, () => saveBrandingAction({}, form({ brand_color: "#4f46e5", google_review_url: "https://g.page/r/svit/review" })))).toMatchObject({
+    // The Google review link moved beside the Google review request
+    // (2026-12-02). Branding must neither save it nor blank it.
+    const { saveGoogleReviewUrlAction } = await import("@/app/app/settings/automations/actions");
+    expect(await as(c.owner, () => saveGoogleReviewUrlAction({}, form({ google_review_url: "https://g.page/r/svit/review" })))).toEqual({ ok: true });
+    expect(await as(c.owner, () => saveGoogleReviewUrlAction({}, form({ google_review_url: "g.page/no-scheme" })))).toMatchObject({
+      error: expect.stringContaining("https://"),
+    });
+    expect(await as(c.owner, () => saveBrandingAction({}, form({ brand_color: "#4f46e5", google_review_url: "https://elsewhere.example" })))).toMatchObject({
       success: true,
     });
     expect(((await as(c.owner, () => saveBrandingAction({}, form({ brand_color: "purple" })))) as { errors?: Record<string, string> }).errors?.brand_color).toBeTruthy();
 
     expect(await as(c.owner, () => saveContactInfoAction({}, form({ contact_email: "hello@svit.example", contact_phone: "+1 587 555 0199" })))).toEqual({ success: true });
+
+    // The company's name, which no screen could change until 2026-12-02.
+    const { saveCompanyNameAction } = await import("@/app/app/settings/email/actions");
+    expect(await as(c.owner, () => saveCompanyNameAction({}, form({ name: "  Svit   Cleaning  " })))).toEqual({ success: true });
+    expect(await as(c.owner, () => saveCompanyNameAction({}, form({ name: "   " })))).toEqual({ errors: { name: "Enter your company's name." } });
+    expect(await as(c.owner, () => saveCompanyNameAction({}, form({ name: "x".repeat(121) })))).toMatchObject({ errors: { name: expect.stringContaining("120") } });
     expect(((await as(c.owner, () => saveContactInfoAction({}, form({ contact_email: "not an email", contact_phone: "" })))) as { errors?: Record<string, string> }).errors).toBeTruthy();
 
     expect(await as(c.owner, () => saveTaxDefaultsAction({}, form({ tax_rate: "5", tax_label: "GST" })))).toMatchObject({ success: true });
@@ -238,6 +275,14 @@ describe.skipIf(!hasPostgrest)("company details", { timeout: 120_000 }, () => {
     expect(await timing("booking_auto_complete_hours", "4")).toEqual({ ok: true });
     expect(await timing("archive_after_days", "730")).toEqual({ ok: true });
     expect(await timing("overtime_threshold_hours", "40")).toEqual({ ok: true });
+    // The three review timings that had no screen until 2026-12-02, each
+    // inside its column's own limits.
+    expect(await timing("internal_review_delay_minutes", "180")).toEqual({ ok: true });
+    expect(await timing("gbp_review_reminder_days", "14")).toEqual({ ok: true });
+    expect(await timing("gbp_review_max_reminders", "0")).toEqual({ ok: true });
+    expect(await timing("internal_review_delay_minutes", "2000")).toMatchObject({ error: expect.stringContaining("between 30 and 1440") });
+    expect(await timing("gbp_review_reminder_days", "3")).toMatchObject({ error: expect.stringContaining("between 7 and 180") });
+    expect(await timing("gbp_review_max_reminders", "")).toMatchObject({ error: expect.stringContaining("between 0 and 24") });
     // Below a floor, overtime left blank, or a column that isn't a timing
     // setting: refused in words, nothing written.
     expect(await timing("archive_after_days", "90")).toMatchObject({ error: expect.stringContaining("at least 180") });
@@ -246,6 +291,7 @@ describe.skipIf(!hasPostgrest)("company details", { timeout: 120_000 }, () => {
     expect(await timing("toString", "5")).toEqual({ error: "Unknown setting." });
 
     expect(await org()).toEqual({
+      name: "Svit Cleaning",
       brand_color: "4f46e5",
       google_review_url: "https://g.page/r/svit/review",
       contact_email: "hello@svit.example",
@@ -257,6 +303,9 @@ describe.skipIf(!hasPostgrest)("company details", { timeout: 120_000 }, () => {
       archive_after_days: 730,
       overtime_threshold_hours: "40.00",
       booking_auto_complete_hours: 4,
+      internal_review_delay_minutes: 180,
+      gbp_review_reminder_days: 14,
+      gbp_review_max_reminders: 0,
     });
 
     // A manager is told no, or sent back, and nothing moves.
@@ -264,6 +313,8 @@ describe.skipIf(!hasPostgrest)("company details", { timeout: 120_000 }, () => {
     await as(c.manager, () => saveTaxDefaultsAction({}, form({ tax_rate: "13", tax_label: "HST" })));
     await as(c.manager, () => updateOrgTimezoneAction({}, form({ timezone: "America/Toronto" })));
     await as(c.manager, () => updateThresholdAction({}, form({ field: "archive_after_days", value: "365" })));
+    expect(await as(c.manager, () => saveCompanyNameAction({}, form({ name: "Manager Co" })))).toEqual({ errors: { _form: "You don't have permission." } });
+    expect(await as(c.manager, () => saveGoogleReviewUrlAction({}, form({ google_review_url: "https://g.page/r/manager" })))).toEqual({ error: "You don't have permission." });
     expect(await org()).toEqual(before);
   });
 });

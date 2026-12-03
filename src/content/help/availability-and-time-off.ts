@@ -85,7 +85,7 @@ What approving does:
 - **Employees** — the hours become paid time off in the payroll run for that period. If a run already covers those dates, approving is refused with the period named. Delete that pay period and create it again so the time off is included. Time off already inside a payroll run is locked the same way hours are.
 - **Subcontractors** — approving marks them unavailable. No hours or pay attach.
 
-With **PTO request decision email** on (**Settings → Payroll & timesheets**), the cleaner is emailed when you approve, decline or cancel.
+With **PTO request decision email** on (**Settings → Automations → Messages to your crew**), the cleaner is emailed when you approve, decline or cancel.
 
 ## On the scheduler
 

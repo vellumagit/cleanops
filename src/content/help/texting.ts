@@ -12,9 +12,9 @@ Sollos can text clients and your team from **your own dedicated number** — not
 
 ## Turning texting on
 
-How you get started depends on where the business is. Sollos decides this from the country you picked under **Settings → Currency, tax & holidays → Holidays**, or, if none is picked, from your time zone.
+How you get started depends on where the business is. Sollos decides this from the country you picked under **Settings → Time, money & holidays → Holidays**, or, if none is picked, from your time zone.
 
-**In Canada:** press **Enable SMS**. Sollos buys a local number straight away — in the area code of your contact phone from **Settings → Email & contact info** when one is available — and texting is on.
+**In Canada:** press **Enable SMS**. Sollos buys a local number straight away — in the area code of your contact phone from **Settings → Company profile** when one is available — and texting is on.
 
 **In the US:** carriers block business texts until the business is registered with them, so the page shows **Register your business for US texting** instead. See the next section.
 
@@ -103,7 +103,7 @@ Owners, admins and managers can open it. Until texting is set up, the page tells
 
 **Why didn't my client get the reminder text?** Check four things: the **24-hour booking reminder text** switch is on in Automations (and the master switch), the client is **Opted in to texts** on their profile, their notification settings include text for booking messages, and texting isn't paused at your overage cap. If any one is missing, the email still goes and the text doesn't.
 
-**I'm in the US. Why does it say I have to register?** US carriers block business texting from unregistered companies. Fill in the registration once; Sollos turns texting on when it's approved. If you're actually in Canada, check the country under **Settings → Currency, tax & holidays → Holidays** — that's how Sollos decides.
+**I'm in the US. Why does it say I have to register?** US carriers block business texting from unregistered companies. Fill in the registration once; Sollos turns texting on when it's approved. If you're actually in Canada, check the country under **Settings → Time, money & holidays → Holidays** — that's how Sollos decides.
 
 **How long does US approval take, and what does it cost?** Usually one to three weeks. The carriers charge a registration fee and a monthly fee; the page tells you this before you submit.
 

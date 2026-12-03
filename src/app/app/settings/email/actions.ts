@@ -199,3 +199,50 @@ export async function saveContactInfoAction(
   revalidatePath("/app/settings/email");
   return { success: true };
 }
+
+export type CompanyNameFormState = {
+  errors?: Partial<Record<"name" | "_form", string>>;
+  success?: boolean;
+};
+
+/**
+ * The company's own name, as clients and the team see it: the From name on
+ * every email, invoices, the sidebar. Until 2026-12-02 it could only be set
+ * once, at sign-up: no screen changed it. Same limits as sign-up
+ * (src/lib/validators/auth.ts): required, at most 120 characters.
+ */
+export async function saveCompanyNameAction(
+  _prev: CompanyNameFormState,
+  formData: FormData,
+): Promise<CompanyNameFormState> {
+  const { membership } = await getActionContext();
+  if (!["owner", "admin"].includes(membership.role)) {
+    return { errors: { _form: "You don't have permission." } };
+  }
+
+  const name = String(formData.get("name") ?? "").replace(/\s+/g, " ").trim();
+  if (!name) return { errors: { name: "Enter your company's name." } };
+  if (name.length > 120) return { errors: { name: "Keep it to 120 characters or fewer." } };
+
+  const admin = createSupabaseAdminClient();
+  const { data: saved, error } = (await admin
+    .from("organizations")
+    .update({ name } as never)
+    .eq("id", membership.organization_id)
+    .select("id")) as unknown as { data: Array<{ id: string }> | null; error: { message: string } | null };
+  if (error) return { errors: { _form: error.message } };
+  if (!saved?.length) return { errors: { _form: "The name wasn't saved. Reload the page and try again." } };
+
+  await logAuditEvent({
+    membership,
+    action: "update",
+    entity: "settings",
+    entity_id: membership.organization_id,
+    before: { name: membership.organization_name },
+    after: { name },
+  });
+
+  // The sidebar and every page header read the name through the layout.
+  revalidatePath("/app", "layout");
+  return { success: true };
+}

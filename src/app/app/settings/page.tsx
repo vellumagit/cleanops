@@ -1,30 +1,33 @@
 import Link from "next/link";
 import {
   Award,
+  Banknote,
   Bell,
   BellRing,
-  Clock,
-  Banknote,
-  Lightbulb,
   ChevronRight,
-  Coins,
+  Clock,
   CreditCard,
   Database,
   Globe2,
-  Link2,
+  HardHat,
+  Inbox,
   KeyRound,
-  Mail,
+  Lightbulb,
+  Link2,
   MessageSquare,
   Palette,
   Plug,
   Repeat,
   ScrollText,
+  Send,
+  Settings2,
   Shield,
   Sparkles,
+  Store,
   User,
   Users,
+  Wand2,
   Webhook,
-  Inbox,
   Zap,
 } from "lucide-react";
 import { requireMembership } from "@/lib/auth";
@@ -46,23 +49,25 @@ type Section = {
 
 /**
  * Grouped by what you're trying to change, not by how the code is built.
- * Until 2026-11-21 an "Automations" group held invoicing and payroll pages,
- * the automation timings sat under Team, lead alerts under Integrations, and
- * payment instructions under Business, a group away from card payments —
- * Brian: settings "scattered all over seemingly randomly". Now every switch
- * lives on the page about its subject, and each group answers one question.
+ *
+ * 2026-11-21: settings were "scattered all over seemingly randomly", so each
+ * group was made to answer one question. 2026-12-02: the automations still
+ * confused (Brian: "why is all my internal automation organized under client
+ * messages?"), so the rule became: anything Sollos does by itself lives under
+ * Automations, sorted by who it reaches; everything else sits with its
+ * subject. Every old address still opens (forwarding where a page merged).
  */
 const SECTIONS: Section[] = [
   {
     title: "Your company",
-    description: "Who you are and how amounts, dates and services read everywhere.",
+    description: "Who you are, and how times, amounts and services read everywhere.",
     items: [
       {
         href: "/app/settings/email",
-        icon: Mail,
-        title: "Email & contact info",
+        icon: Store,
+        title: "Company profile",
         description:
-          "The name your emails come from, and the contact email and phone clients see on invoices.",
+          "Your company's name, the address your emails come from, and the contact email and phone clients see.",
       },
       {
         href: "/app/settings/branding",
@@ -76,42 +81,21 @@ const SECTIONS: Section[] = [
         icon: Sparkles,
         title: "Services",
         description:
-          "What you sell — each with its usual length and price. Every booking picks one, so add these first.",
-      },
-      {
-        href: "/app/settings/timezone",
-        icon: Globe2,
-        title: "Timezone",
-        description:
-          "Booking times and recurring schedules are read in this zone.",
+          "The list of services that show up when booking — rename the defaults, archive ones you don't offer, add your own.",
       },
       {
         href: "/app/settings/currency",
-        icon: Coins,
-        title: "Currency, tax & holidays",
+        icon: Globe2,
+        title: "Time, money & holidays",
         description:
-          "How amounts display, the default GST / VAT / sales tax, and which region's statutory holidays mark the scheduler.",
+          "Your timezone, how amounts display, the default GST / VAT / sales tax, and which region's statutory holidays mark the scheduler.",
       },
     ],
   },
   {
     title: "Clients",
-    description: "What clients hear from you, and how new ones reach you.",
+    description: "How new clients reach you, and how you text them.",
     items: [
-      {
-        href: "/app/settings/automations",
-        icon: Zap,
-        title: "Client messages",
-        description:
-          "Confirmations, reminders, invoice chasers and review asks, in the order a job happens — plus who receives them. The automations master switch is here.",
-      },
-      {
-        href: "/app/settings/sms",
-        icon: MessageSquare,
-        title: "SMS / Texting",
-        description:
-          "Text clients from your own number. Included in your plan up to a monthly limit.",
-      },
       {
         href: "/app/settings/online-booking",
         icon: Link2,
@@ -124,7 +108,14 @@ const SECTIONS: Section[] = [
         icon: Inbox,
         title: "Website & lead forms",
         description:
-          "Connect your website, social and hiring forms so inquiries land in Sollos, and choose how you're alerted to new leads.",
+          "Connect your website, social and hiring forms so inquiries land in Sollos.",
+      },
+      {
+        href: "/app/settings/sms",
+        icon: MessageSquare,
+        title: "SMS / Texting",
+        description:
+          "Text clients from your own number. Included in your plan up to a monthly limit.",
       },
     ],
   },
@@ -136,8 +127,7 @@ const SECTIONS: Section[] = [
         href: "/app/settings/invoicing",
         icon: CreditCard,
         title: "Invoicing",
-        description:
-          "Drafting invoices when jobs finish, sending them for you, the morning review, and auto-void.",
+        description: "When drafted invoices are sent for you: the time, the rhythm, and the hold.",
       },
       {
         href: "/app/settings/recurring-invoices",
@@ -157,7 +147,7 @@ const SECTIONS: Section[] = [
   },
   {
     title: "Team",
-    description: "Your people, their pay, and what Sollos tells them.",
+    description: "Your people, their pay, and how the app works for them.",
     items: [
       {
         href: "/app/settings/members",
@@ -170,8 +160,7 @@ const SECTIONS: Section[] = [
         href: "/app/settings/payroll",
         icon: Clock,
         title: "Payroll & timesheets",
-        description:
-          "The pay-period calendar, forgotten clock-outs, overtime, and pay receipts.",
+        description: "The pay-period calendar that Payroll and Timesheets follow.",
       },
       {
         href: "/app/settings/bonus-rules",
@@ -181,11 +170,49 @@ const SECTIONS: Section[] = [
           "Rating thresholds that earn employees a performance bonus.",
       },
       {
-        href: "/app/settings/team-alerts",
-        icon: BellRing,
-        title: "Team alerts & housekeeping",
+        href: "/app/settings/team",
+        icon: Settings2,
+        title: "How the team works",
+        description: "The team feed, and dividing a team job's hours across its crew.",
+      },
+    ],
+  },
+  {
+    title: "Automations",
+    description: "Everything Sollos does by itself, sorted by who it reaches.",
+    items: [
+      {
+        href: "/app/settings/automations",
+        icon: Zap,
+        title: "Automations overview",
         description:
-          "Crew schedules, nudges to the office, digests, and the bookkeeping Sollos does for you — auto-complete, auto-expire, auto-archive.",
+          "The master switch, quiet mode, the presets, and how many are on on each page.",
+      },
+      {
+        href: "/app/settings/automations/clients",
+        icon: Send,
+        title: "Messages to clients",
+        description:
+          "Confirmations, reminders, invoice chasers and review asks, and who receives them.",
+      },
+      {
+        href: "/app/settings/automations/crew",
+        icon: HardHat,
+        title: "Messages to your crew",
+        description: "New jobs, schedules, nudges to show up and clock out, pay and training.",
+      },
+      {
+        href: "/app/settings/automations/office",
+        icon: BellRing,
+        title: "Alerts to the office",
+        description: "New leads, problems with today's work, reviews, money and summaries.",
+      },
+      {
+        href: "/app/settings/automations/done-for-you",
+        icon: Wand2,
+        title: "Done for you",
+        description:
+          "Drafting invoices, completing past visits, expiring estimates, voiding and archiving. Sends nothing.",
       },
     ],
   },
@@ -284,7 +311,7 @@ export default async function SettingsPage() {
   return (
     <PageShell
       title="Settings"
-      description="Grouped by what you're changing: your company, clients, money, your team, connections, and your account."
+      description="Grouped by what you're changing: your company, clients, money, your team, automations, connections, and your account."
     >
       <PwaInstallCard />
 

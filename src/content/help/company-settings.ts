@@ -3,7 +3,7 @@ import type { HelpArticle } from "./types";
 export const article: HelpArticle = {
   slug: "company-settings",
   title: "Company settings",
-  blurb: "Services and prices, logo and colour, the email clients see, currency and tax, holidays, and your time zone.",
+  blurb: "Your company's name, services and prices, logo and colour, the email clients see, your time zone, currency and tax, and holidays.",
   section: "Settings & connections",
   paths: ["/app/settings", "/app/settings/services", "/app/settings/branding", "/app/settings/email", "/app/settings/currency", "/app/settings/timezone"],
   keywords: ["settings", "service list", "price list", "logo", "brand colour", "color", "sender", "from address", "reply-to", "gst", "hst", "vat", "sales tax", "time zone", "stat holiday"],
@@ -12,15 +12,16 @@ export const article: HelpArticle = {
 
 The page is grouped by what you're changing:
 
-- **Your company** — Email & contact info, Branding, Services, Timezone, and Currency, tax & holidays. This guide covers these.
-- **Clients** — Client messages, SMS / Texting, and Website & lead forms.
+- **Your company** — Company profile, Branding, Services, and Time, money & holidays. This guide covers these.
+- **Clients** — Online booking, Website & lead forms, and SMS / Texting.
 - **Money** — Invoicing, Recurring invoices, and Getting paid.
-- **Team** — Team members, Payroll & timesheets, Bonus rules, and Team alerts & housekeeping.
+- **Team** — Team members, Payroll & timesheets, Bonus rules, and How the team works.
+- **Automations** — the overview with the master switch, then Messages to clients, Messages to your crew, Alerts to the office, and Done for you.
 - **Connections** — Integrations, API Keys, and Webhooks.
 - **Account** — Billing, Audit log, and Your data.
 - **You** — your own profile, sign-in security, which alerts reach you, and Tips & shortcuts.
 
-Every automation switch sits on the page about its subject, with its timing right under it. The other groups have their own guides: [Texting (SMS)](help:texting), [Automations](help:automations), [Integrations](help:integrations), [API keys, webhooks & intake forms](help:api-and-webhooks), and [Account & security](help:account-and-security). Payment instructions are in [Getting paid](help:getting-paid), team members in [Employees](help:employees), bonus rules in [Bonuses](help:bonuses).
+Anything Sollos does by itself is under **Automations**, sorted by who it reaches, with its timing right under its switch; the subject pages show which automations act on them and link there. The other groups have their own guides: [Texting (SMS)](help:texting), [Automations](help:automations), [Integrations](help:integrations), [API keys, webhooks & intake forms](help:api-and-webhooks), and [Account & security](help:account-and-security). Payment instructions are in [Getting paid](help:getting-paid), team members in [Employees](help:employees), bonus rules in [Bonuses](help:bonuses).
 
 On a phone, the top of Settings also has the card that installs Sollos on your home screen.
 
@@ -44,15 +45,20 @@ The archive button (the box icon) asks first, then removes the service from the 
 
 ## Branding
 
-**Settings → Branding** holds your logo, your brand colour, and your Google review link. Press **Save branding** when you're done.
+**Settings → Branding** holds your logo and your brand colour. Press **Save branding** when you're done.
 
 - **Company logo** — PNG, JPEG, WebP or SVG, up to 2 MB. It appears on invoices, public links, and the field app. **Upload** (or **Replace**) picks a file; **Remove** takes it off.
 - **Brand colour** — pick one of the eight presets or type a 6-digit hex value. It's the accent on invoices and public pages, and the highlight on the active link in your sidebar. The **Preview** box shows a mock invoice header with a **Pay now** button in your colour as you choose.
-- **Google Review link** — paste your Google Business Profile review link (it must start with https://). Find it in Google Business Profile under *Ask for reviews → Share review link*. A client who leaves a 4- or 5-star review in Sollos then sees a **Share on Google** button that opens it, and the Google review request automation needs it to send anything (see [Automations](help:automations)).
 
-## Email & contact info
+Your **Google review link** is saved under the **Google review request** switch in **Settings → Automations → Messages to clients**, where the automation that sends it lives. A client who leaves a 4- or 5-star review in Sollos also sees a **Share on Google** button that opens it. (It was on Branding until December 2026.)
 
-**Settings → Email & contact info** has two separate forms, because "who the email is from" and "how a client reaches you" are different questions.
+## Company profile
+
+**Settings → Company profile** holds your company's name, then two separate forms, because "who the email is from" and "how a client reaches you" are different questions.
+
+### Company name
+
+The name clients see on every email and invoice, and the one your team sees in the app. Type it and press **Save name**; up to 120 characters.
 
 ### Sender email
 
@@ -75,9 +81,9 @@ Either way, the sender name on every client email is your business name.
 
 Press **Save contact info**.
 
-## Currency, tax & holidays
+## Time, money & holidays
 
-**Settings → Currency, tax & holidays** has three small forms, each with its own save button.
+**Settings → Time, money & holidays** has four small forms, each with its own save button: Timezone (below), then these three.
 
 - **Currency** — Canadian dollars (CA$125.00) or US dollars (US$125.00). This is how invoices, estimates and dashboard amounts display. Card payouts settle in the currency of the Stripe account you connect, not this setting.
 - **Default tax** — a **Tax label** (GST, HST, VAT — whatever clients should see) and a **Rate (%)** from 0 to 99.99. Every new invoice starts with it, and each invoice can still change or drop it. Each invoice keeps the rate it was created with, so changing the default never edits an old invoice. Leave the rate blank for no default tax.
@@ -87,7 +93,7 @@ Press **Save contact info**.
 
 ## Timezone
 
-**Settings → Timezone** sets your company's time zone. The page shows the current time in that zone so you can check it at a glance. Pick from the list and press **Save timezone**.
+The first form on **Settings → Time, money & holidays** sets your company's time zone. It shows the current time in that zone so you can check it at a glance. Pick from the list and press **Save timezone**. (It had a page of its own until December 2026; the old address opens this one.)
 
 Times your team types in — a booking's start time, a recurring schedule — are read in this zone, and booking times across the office are shown in it. Scheduled emails such as a cleaner's morning schedule work out "today" from it too.
 

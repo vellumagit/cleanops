@@ -6,8 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { CopyUrl } from "./copy-url";
-import { SatelliteAutomations } from "@/app/app/settings/automations/satellite-automations";
-import { INTAKE_AUTOMATIONS } from "@/app/app/settings/automations/satellite-registry";
+import { RelatedAutomations } from "@/app/app/settings/automations/related-automations";
 import {
   createIntakeFormAction,
   regenerateIntakeTokenAction,
@@ -33,7 +32,7 @@ const TYPE_LABEL: Record<string, string> = {
 };
 
 export default async function IntakeFormsPage() {
-  await requireMembership(["owner", "admin"]);
+  const membership = await requireMembership(["owner", "admin"]);
   const supabase = await createSupabaseServerClient();
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://sollos3.com";
 
@@ -51,7 +50,7 @@ export default async function IntakeFormsPage() {
       description="Point any external form or chat tool (your website, Typeform, ManyChat, GoHighLevel, Zapier…) at one of these URLs and submissions land in Sollos automatically."
     >
       <div className="space-y-4">
-        <SatelliteAutomations title="Lead alerts" items={INTAKE_AUTOMATIONS} />
+        <RelatedAutomations organizationId={membership.organization_id} keys={["lead_alert_email", "lead_alert_sms"]} />
 
         {forms.map((f) => (
           <div

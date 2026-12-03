@@ -616,7 +616,7 @@ export default async function PublicInvoicePage({
               set. Previously the footer told clients to "reply to the
               email this invoice came from", but that's a noreply@ black
               hole. Now we print a real email + phone if the owner set
-              them in Settings → Email & contact info. */}
+              them in Settings → Company profile. */}
             {(orgContact.contact_email || orgContact.contact_phone) && (
               <div className="mt-6 rounded-lg border border-border bg-muted/20 p-5">
                 <p className="sollos-label">Questions?</p>

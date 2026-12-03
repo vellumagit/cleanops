@@ -23,7 +23,7 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
  */
 
 export const QUIET_MODE_REASON =
-  "This account is in quiet mode, so nothing is sent. Turn it off in Settings, Client messages.";
+  "This account is in quiet mode, so nothing is sent. Turn it off in Settings, Automations.";
 
 export async function isOrgQuiet(organizationId: string | null | undefined): Promise<boolean> {
   if (!organizationId) return false;

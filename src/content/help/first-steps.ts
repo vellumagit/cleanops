@@ -44,11 +44,11 @@ Each card says what it's for and about how long it takes, shows **Done** once it
 
 The guided steps are the minimum. Owners who do these, in roughly this order, avoid fixing things later. All of them are in **Settings** (owners and admins).
 
-1. **Timezone** — new companies start on Eastern time (Toronto). If you're anywhere else, change it in [Settings → Timezone](/app/settings/timezone) *before* booking anything: booking times and recurring schedules are read in this zone, and changing it later doesn't move bookings you already made.
-2. **Currency, tax & holidays** — how amounts display, the default sales tax on new invoices, and which region's statutory holidays mark the scheduler.
+1. **Timezone** — new companies start on Eastern time (Toronto). If you're anywhere else, change it in [Settings → Time, money & holidays](/app/settings/currency) *before* booking anything: booking times and recurring schedules are read in this zone, and changing it later doesn't move bookings you already made.
+2. **Time, money & holidays** — the time zone, how amounts display, the default sales tax on new invoices, and which region's statutory holidays mark the scheduler.
 3. **Services** — the list you pick from when booking. A new company starts with none, so add what you sell; you can rename, edit or archive them later. Services drive reports, prices on new bookings, and which checklist a job gets.
 4. **Branding** — logo and brand colour for invoices, client links, and your dashboard.
-5. **Email & contact info** — how you email clients and the contact email and phone they see.
+5. **Company profile** — your company's name, how you email clients, and the contact email and phone they see.
 6. **Payment instructions** — what clients see when online payment isn't set up. To take card payments online, connect Stripe or Square under **Integrations** — see [Integrations](help:integrations) and [Getting paid](help:getting-paid).
 7. **Your team** — in **Employees**, **Invite** sends someone a link to create their login (choose Employee, Manager, or Admin); **Add manually** adds someone who does the work but won't sign in. Decide roles with [Roles and permissions](help:roles-and-permissions); the rest is in [Employees](help:employees).
 8. **Your clients** — add them one at a time, or use **Import CSV** on the Clients page to bring in a spreadsheet (duplicates are skipped). See [Clients](help:clients).

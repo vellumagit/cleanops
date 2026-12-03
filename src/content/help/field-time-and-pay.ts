@@ -96,7 +96,7 @@ Below the card, **Last 7 days** lists recent shifts (up to 20), with **All my ho
 
 ## Forgetting to clock out
 
-With **Forgotten clock-out reminders** on (**Settings → Payroll & timesheets**):
+With **Forgotten clock-out reminders** on (**Settings → Automations → Messages to your crew**):
 
 1. Once a cleaner is past their job's expected end, they get a "Still on the clock?" notification. It repeats every 30 minutes by default. The expected end is the scheduled end of their part of the job, or clock-in plus the job's length if they started late, so a late start still gets its full time. Time clocked without a job is allowed 12 hours.
 2. Two hours past the end by default, the shift is capped at that point and flagged for review. Your managers are notified and the owner gets a text.

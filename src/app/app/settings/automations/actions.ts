@@ -6,6 +6,7 @@ import { getActionContext } from "@/lib/actions";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { NOTIFICATION_EVENTS } from "@/lib/notification-preferences";
 import { updateAutomationSettings } from "@/lib/automation-settings-write";
+import { pageKeys } from "./automation-pages";
 
 export type AutomationKey =
   | "auto_invoice_on_job_complete"
@@ -179,35 +180,14 @@ const PRESET_FULL_SERVICE: AutomationKey[] = [
   "unassigned_booking_alert",
 ];
 
-/**
- * The "Team & back office" stage bundle. Deliberately EXCLUDES
- * auto_void_overdue_invoices (changes money state — deserves its own decision)
- * and the pure feature preferences (feed, crew-hours divide, product updates).
- */
-const PRESET_TEAM_OFFICE: AutomationKey[] = [
-  "booking_assignment_notify",
-  "employee_daily_schedule",
-  "employee_weekly_schedule",
-  "overtime_warning",
-  "pto_status_notify",
-  "payroll_paid_receipt",
-  "training_assigned_notify",
-  "certification_expiry_reminder",
-  "review_submitted_notify",
-  "low_review_alert",
-  "stripe_payout_alert",
-  "weekly_ops_digest",
-  "monthly_ops_digest",
-  "auto_expire_stale_estimates",
-  "auto_archive_old_records",
-  "auto_recurring_invoices",
-  "auto_complete_past_bookings",
-];
-
 const PRESETS: Record<string, AutomationKey[]> = {
   essentials: PRESET_ESSENTIALS,
   full_service: PRESET_FULL_SERVICE,
-  team_office: PRESET_TEAM_OFFICE,
+  // Each automation page's "Turn all of these on": exactly the switches on
+  // that page (automation-pages.ts), nothing from another page. Clients and
+  // Done for you have no such button on purpose (see AutomationPage.bundle).
+  page_crew: pageKeys("crew"),
+  page_office: pageKeys("office"),
   // "custom" = enable the master switch only; the owner picks below.
   custom: [],
 };
@@ -525,4 +505,35 @@ export async function setAutomationFrequencyAction(formData: FormData) {
   if (!saved.ok) console.error(`[automations] ${key} frequency not saved:`, saved.error);
 
   revalidatePath("/app/settings", "layout");
+}
+
+export type GoogleReviewUrlState = { ok?: boolean; error?: string };
+
+/**
+ * The company's Google review link, saved beside the Google review request
+ * that needs it (Settings → Automations → Messages to clients). It lived on
+ * Settings → Branding until 2026-12-02. Empty clears it; anything else must
+ * be an https link, as Google Business Profile gives it.
+ */
+export async function saveGoogleReviewUrlAction(
+  _prev: GoogleReviewUrlState,
+  formData: FormData,
+): Promise<GoogleReviewUrlState> {
+  const { membership } = await getActionContext();
+  if (!["owner", "admin"].includes(membership.role)) {
+    return { error: "You don't have permission." };
+  }
+  const url = String(formData.get("google_review_url") ?? "").trim();
+  if (url && !/^https:\/\/\S+$/i.test(url)) {
+    return { error: "Paste the full link starting with https://, straight from Google Business Profile." };
+  }
+  const { data: saved, error } = (await createSupabaseAdminClient()
+    .from("organizations")
+    .update({ google_review_url: url || null } as never)
+    .eq("id", membership.organization_id)
+    .select("id")) as unknown as { data: Array<{ id: string }> | null; error: { message: string } | null };
+  if (error) return { error: error.message };
+  if (!saved?.length) return { error: "The link wasn't saved. Reload the page and try again." };
+  revalidatePath("/app/settings", "layout");
+  return { ok: true };
 }

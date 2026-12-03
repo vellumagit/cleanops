@@ -34,6 +34,6 @@ export async function updateOrgTimezoneAction(
 
   if (error) return { error: error.message };
 
-  revalidatePath("/app/settings/timezone");
+  revalidatePath("/app/settings/currency");
   return { ok: true };
 }

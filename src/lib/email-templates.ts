@@ -1389,7 +1389,7 @@ export function weeklyOpsDigestEmail(args: {
       : ""}
     ${button("Open Dashboard", args.dashboardUrl)}
     <p style="margin:0;font-size:12px;line-height:1.5;color:#a1a1aa;">
-      You can turn this weekly recap off in Settings → Team alerts &amp; housekeeping.
+      You can turn this weekly recap off in Settings → Automations → Alerts to the office.
     </p>
     `,
     {
@@ -1473,7 +1473,7 @@ export function monthlyOpsDigestEmail(args: {
 
     ${button("Open Dashboard", args.dashboardUrl)}
     <p style="margin:0;font-size:12px;line-height:1.5;color:#a1a1aa;">
-      You can turn this monthly recap off in Settings → Team alerts &amp; housekeeping.
+      You can turn this monthly recap off in Settings → Automations → Alerts to the office.
     </p>
     `,
     {

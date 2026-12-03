@@ -4,7 +4,7 @@
  * Runs daily at 10:00 UTC. Finds bookings completed jobs inside the review window (30-min floor + per-org delay, 30-day lookback) that
  * haven't been review-requested yet and emails the client a /review/<token>
  * link. After a ≥4 star submission the review page shows a Google CTA using
- * organizations.google_review_url (set in Settings → Branding).
+ * organizations.google_review_url (set under Settings → Automations → Messages to clients).
  *
  * Gated three ways in sendBookingReviewRequests:
  *   - Platform kill switch (CLIENT_EMAILS_PAUSED)

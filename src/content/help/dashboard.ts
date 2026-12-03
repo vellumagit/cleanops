@@ -10,7 +10,7 @@ export const article: HelpArticle = {
   body: `
 The dashboard is the first page of the office and the **Today** tab on a phone. It answers two questions: how is the business doing, and what needs a person right now. The second one is the **Needs you** list, and it's the part worth checking every morning.
 
-Every "today" and "this week" here is counted in your company's time zone (**Settings → Timezone**).
+Every "today" and "this week" here is counted in your company's time zone (**Settings → Time, money & holidays**).
 
 ## What's on it
 

@@ -60,8 +60,8 @@ describe("site map", () => {
     expect(findSitePage("/app/bookings/new")?.name).toBe("New booking");
     expect(findSitePage("/app/bookings/3f2a")?.path).toBe("/app/bookings/[id]");
     expect(findSitePage("/client/jobs")?.path).toBe("/client/(portal)/jobs");
-    expect(findSitePage("/app/settings/timezone?x=1")?.name).toBe("Timezone");
-    expect(findSitePage("/app/settings/time-zone")).toBeUndefined();
+    expect(findSitePage("/app/settings/services?x=1")?.name).toBe("Services");
+    expect(findSitePage("/app/settings/service")).toBeUndefined();
     expect(staticUrlFor("/client/(portal)/invoices")).toBe("/client/invoices");
     expect(staticUrlFor("/app/bookings/[id]")).toBeNull();
   });

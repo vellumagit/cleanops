@@ -1,7 +1,7 @@
 /**
  * Cron: the same-day reminder text to clients, every 15 minutes.
  *
- * Off per company until an owner turns it on (Settings → Client messages).
+ * Off per company until an owner turns it on (Settings → Automations → Messages to clients).
  * The rules are in src/lib/same-day-text.ts; the sending is in
  * src/lib/automations/same-day-texts.ts.
  *
