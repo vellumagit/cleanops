@@ -265,6 +265,10 @@ export async function rescheduleBookingAction(
     try {
       const clashes = await clashesFor(createSupabaseAdminClient(), membership.organization_id, [proposedVisit]);
       if (clashes.length > 0 && clashKey(clashes) === confirmOverlap) kept = clashes;
+      else
+        console.error(
+          `[reschedule] Book anyway not honoured for ${id}: pressed for "${confirmOverlap}", clashes now "${clashKey(clashes)}"`,
+        );
     } catch (err) {
       console.error("[reschedule] could not re-check the clashes for Book anyway:", err);
     }

@@ -19,10 +19,12 @@
  */
 import { existsSync } from "node:fs";
 import { createServer } from "node:net";
-import type { ChildProcess } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 import puppeteer, { type Browser, type ElementHandle, type Page } from "puppeteer-core";
 import { startApi, type Api } from "../db/api";
-import { spawnApp } from "../db/app-process";
+import { appEnv, spawnApp } from "../db/app-process";
 import type { Member } from "../db/harness";
 
 export type Stack = { api: Api; base: string; browser: Browser };
@@ -65,12 +67,38 @@ function freePort(): Promise<number> {
   });
 }
 
+/**
+ * The app as production runs it: `next build`, then `next start`, still on
+ * the throwaway database. For a fault that shows only in the built app
+ * (minified React, no dev server in the way). Slow, so it is asked for:
+ *
+ *   SOLLOS_BROWSER_BUILD=1 npx vitest run --config vitest.browser.config.ts <spec>
+ *
+ * The build bakes in this run's database address, so it is made every run.
+ */
+async function builtApp(api: Api, port: number): Promise<ChildProcess> {
+  const nextBin = createRequire(import.meta.url).resolve("next/dist/bin/next");
+  const cwd = fileURLToPath(new URL("../..", import.meta.url));
+  const env = { ...appEnv(api), NODE_ENV: "production" as const };
+  console.log("[browser-tests] building the app (a few minutes)");
+  // Not spawnSync: the build reads the database, which lives in this process.
+  const said = await new Promise<{ code: number | null; out: string }>((resolve) => {
+    const build = spawn(process.execPath, [nextBin, "build"], { cwd, env, stdio: ["ignore", "pipe", "pipe"] });
+    let out = "";
+    build.stdout?.on("data", (d) => (out = (out + String(d)).slice(-20_000)));
+    build.stderr?.on("data", (d) => (out = (out + String(d)).slice(-20_000)));
+    build.once("exit", (code) => resolve({ code, out }));
+  });
+  if (said.code !== 0) throw new Error(`The build failed:\n${said.out.slice(-3000)}`);
+  return spawn(process.execPath, [nextBin, "start", "-p", String(port)], { cwd, stdio: ["ignore", "pipe", "pipe"], env });
+}
+
 async function boot(): Promise<Stack> {
   console.log("[browser-tests] starting the database, the app and Chrome (once per run)");
   const api = await startApi();
   const port = await freePort();
   const base = `http://localhost:${port}`;
-  child = spawnApp(api, port, "pipe");
+  child = process.env.SOLLOS_BROWSER_BUILD === "1" ? await builtApp(api, port) : spawnApp(api, port, "pipe");
   child.stdout?.on("data", (d) => (appLog = (appLog + String(d)).slice(-20_000)));
   child.stderr?.on("data", (d) => (appLog = (appLog + String(d)).slice(-20_000)));
   const kill = () => {
@@ -133,10 +161,26 @@ export type Screen = {
 export async function openAs(
   stack: Stack,
   who: Member,
-  opts: { phone?: boolean } = {},
+  opts: {
+    phone?: boolean;
+    /** A browser from before spring 2023 (Chrome 111, Safari 16.3, iOS 15):
+     *  a form does not send the button that was pressed. */
+    oldBrowser?: boolean;
+  } = {},
 ): Promise<Screen> {
   const context = await stack.browser.createBrowserContext();
   const page = await context.newPage();
+  if (opts.oldBrowser) {
+    await page.evaluateOnNewDocument(() => {
+      const Native = window.FormData;
+      // Those browsers ignore the second argument, the pressed button.
+      const Old = function (form?: HTMLFormElement) {
+        return form ? new Native(form) : new Native();
+      } as unknown as typeof FormData;
+      Old.prototype = Native.prototype;
+      window.FormData = Old;
+    });
+  }
   await page.setViewport(opts.phone ? { width: 390, height: 844, isMobile: true, hasTouch: true } : { width: 1366, height: 900 });
   page.setDefaultTimeout(30_000);
   page.setDefaultNavigationTimeout(90_000);

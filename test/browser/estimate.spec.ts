@@ -146,3 +146,48 @@ describe("an estimate for someone who isn't on the books yet", () => {
     }
   });
 });
+
+/**
+ * The client's Approve button says which of two buttons was pressed by the
+ * button's own name and value. Browsers from before spring 2023 (every
+ * iPhone that stopped at iOS 15 among them) do not send the pressed button
+ * with a form; src/components/pressed-button-shim.tsx sends it for them.
+ */
+describe("approving an estimate in an older browser", () => {
+  it("the Approve press reaches the server as an approval", async () => {
+    const c = await company(stack, "OldPhone");
+    const owner = await openAs(stack, c.owner);
+    let id = "";
+    try {
+      await visit(stack, owner.page, "/app/estimates/new");
+      await choose(owner.page, "#client_id", c.client);
+      await fill(owner.page, "[aria-label='Line 1 description']", "Deep clean");
+      await fill(owner.page, "[aria-label='Line 1 price each']", "300");
+      await click(owner.page, "Create estimate");
+      const saved = async () =>
+        (await stack.api.sql<{ id: string }>("select id from public.estimates where organization_id = $1", [c.org]))[0]?.id ?? "";
+      await expect.poll(saved, { timeout: 20_000 }).not.toBe("");
+      id = await saved();
+    } finally {
+      await owner.close();
+    }
+    const token = "oldphonetoken1234567890";
+    await stack.api.sql(
+      "update public.estimates set status = 'sent', sent_at = now(), public_token = $2, expires_at = now() + interval '30 days' where id = $1",
+      [id, token],
+    );
+    const client = await openAs(stack, c.owner, { phone: true, oldBrowser: true });
+    try {
+      await visit(stack, client.page, `/e/${token}`);
+      await click(client.page, "Approve estimate");
+      await expect
+        .poll(async () => (await stack.api.sql<{ status: string }>("select status::text from public.estimates where id = $1", [id]))[0].status, {
+          timeout: 20_000,
+        })
+        .toBe("approved");
+      await expectNoCrash(client);
+    } finally {
+      await client.close();
+    }
+  });
+});

@@ -3,6 +3,7 @@ import { Inter, JetBrains_Mono } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
 import { UpdateBeacon } from "@/components/update-beacon";
 import { PublicAnalytics } from "@/components/public-analytics";
+import { PressedButtonShim } from "@/components/pressed-button-shim";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import "./globals.css";
 
@@ -101,6 +102,7 @@ export default function RootLayout({
         <Toaster richColors closeButton offset={{ right: 84, bottom: 20 }} />
         <UpdateBeacon />
         <PublicAnalytics />
+        <PressedButtonShim />
       </body>
     </html>
   );

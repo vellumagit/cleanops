@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useActionState, useState, useEffect, useMemo } from "react";
+import { Fragment, useActionState, useState, useEffect, useMemo, useRef } from "react";
 import type { Unavailable } from "@/lib/crew-availability";
 import { getCrewAvailabilityForBookingAction } from "./crew-availability";
 import { Users, Check, Info, AlertTriangle } from "lucide-react";
@@ -107,6 +107,22 @@ function AssignCrewDialogBody({
     "this_only" | "this_and_future"
   >("this_only");
   const [confirming, setConfirming] = useState(false);
+
+  // The answer to a question the save came back with (Book anyway; keep or
+  // change the visits set by hand). The button pressed sets it, and it is
+  // written into its hidden field as the form is sent, then forgotten, so
+  // a plain Save never carries one. It used to ride on the button itself,
+  // as the button's own name and value; browsers from before spring 2023
+  // do not send the pressed button, so there the press arrived as a plain
+  // Save and was refused again, every time (Svitlana, 2026-12-04).
+  const answerRef = useRef<{ overlap?: string; handSet?: string }>({});
+  const overlapInputRef = useRef<HTMLInputElement>(null);
+  const handSetInputRef = useRef<HTMLInputElement>(null);
+  function sendAnswer() {
+    if (overlapInputRef.current) overlapInputRef.current.value = answerRef.current.overlap ?? "";
+    if (handSetInputRef.current) handSetInputRef.current.value = answerRef.current.handSet ?? "";
+    answerRef.current = {};
+  }
 
   // Sync local selection to the booking's current crew whenever the dialog
   // opens for a (possibly different) booking. One-time setState on open is
@@ -222,7 +238,7 @@ function AssignCrewDialogBody({
             </DialogFooter>
           </div>
         ) : (
-        <form action={action} className="space-y-4">
+        <form action={action} onSubmit={sendAnswer} className="space-y-4">
           <input type="hidden" name="id" value={bookingId} />
           <input type="hidden" name="primary_id" value={primaryId} />
           {additionalIds.map((id) => (
@@ -237,16 +253,17 @@ function AssignCrewDialogBody({
           />
 
           <input type="hidden" name="confirm_time_off" value={state.confirmTimeOff ?? ""} />
+          <input ref={overlapInputRef} type="hidden" name="confirm_overlap" defaultValue="" />
+          <input ref={handSetInputRef} type="hidden" name="series_hand_set" defaultValue="" />
           <FormError message={state.error} />
           {/* Later visits of the series have a crew someone gave them by
-              hand. Each button posts its answer with the key; a plain Save
-              posts neither and is asked again. */}
+              hand. Each button sets its answer with the key (sendAnswer); a
+              plain Save sends neither and is asked again. */}
           {state.handSet && (
             <div className="flex flex-wrap items-center gap-2" data-testid="hand-set-question">
               <Button
                 type="submit"
-                name="series_hand_set"
-                value={`keep|${state.handSet}`}
+                onClick={() => (answerRef.current = { handSet: `keep|${state.handSet}` })}
                 size="sm"
                 data-testid="hand-set-keep"
               >
@@ -254,8 +271,7 @@ function AssignCrewDialogBody({
               </Button>
               <Button
                 type="submit"
-                name="series_hand_set"
-                value={`replace|${state.handSet}`}
+                onClick={() => (answerRef.current = { handSet: `replace|${state.handSet}` })}
                 variant="outline"
                 size="sm"
                 data-testid="hand-set-replace"
@@ -264,14 +280,13 @@ function AssignCrewDialogBody({
               </Button>
             </div>
           )}
-          {/* A double-booking the office may keep. The button posts
-              the key itself, so a plain Save never keeps an overlap. */}
+          {/* A double-booking the office may keep. The button sets
+              the key (sendAnswer), so a plain Save never keeps an overlap. */}
           {state.confirmOverlap && (
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 type="submit"
-                name="confirm_overlap"
-                value={state.confirmOverlap}
+                onClick={() => (answerRef.current = { overlap: state.confirmOverlap })}
                 variant="outline"
                 size="sm"
                 data-testid="book-anyway"

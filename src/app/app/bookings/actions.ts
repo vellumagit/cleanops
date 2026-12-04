@@ -4054,6 +4054,10 @@ export async function setBookingStatusAction(
         asIfLive: true,
       });
       if (now.length > 0 && clashKey(now) === postedOverlap) keptOverlap = now;
+      else
+        console.error(
+          `[bookings] Book anyway not honoured bringing ${id} back: pressed for "${postedOverlap}", clashes now "${clashKey(now)}"`,
+        );
     } catch (err) {
       console.error("[bookings] could not re-check the clashes for bringing a visit back:", err);
     }
