@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { uploadJobPhotoAction, deleteJobPhotoAction } from "./photo-actions";
 import type { JobPhoto } from "@/lib/job-photos";
 import { shrinkPhoto, SERVER_ACTION_UPLOAD_LIMIT } from "@/lib/shrink-photo";
+import { stampPhoto } from "@/lib/stamp-photo";
 
 type OptimisticPhoto = {
   id: string; // local id while uploading
@@ -23,9 +24,11 @@ type Props = {
   /** Whether the viewer is the assigned cleaner or a manager — if neither,
    *  the upload + delete UI is hidden (they can still view). */
   canManage: boolean;
+  /** The company prints the date and time onto each photo as it is added. */
+  stamp?: boolean;
 };
 
-export function JobPhotos({ bookingId, photos, canManage }: Props) {
+export function JobPhotos({ bookingId, photos, canManage, stamp = false }: Props) {
   const router = useRouter();
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
@@ -33,6 +36,9 @@ export function JobPhotos({ bookingId, photos, canManage }: Props) {
   // fires after the picker closes and must read the kind chosen before it
   // opened, not whatever the last render captured.
   const kindRef = useRef<"before" | "after" | "other">("before");
+  // Camera or gallery, for the stamp: a camera photo is seconds old, a
+  // gallery one may be from this morning.
+  const sourceRef = useRef<"camera" | "gallery">("camera");
   const [choosing, setChoosing] = useState<"before" | "after" | "other" | null>(null);
   const [optimistic, setOptimistic] = useState<OptimisticPhoto[]>([]);
   const [pending, startTransition] = useTransition();
@@ -49,6 +55,7 @@ export function JobPhotos({ bookingId, photos, canManage }: Props) {
   // gallery input has none and takes several at once.
   function openPicker(source: "camera" | "gallery") {
     setChoosing(null);
+    sourceRef.current = source;
     (source === "camera" ? cameraInputRef : galleryInputRef).current?.click();
   }
 
@@ -58,6 +65,7 @@ export function JobPhotos({ bookingId, photos, canManage }: Props) {
     e.target.value = "";
     if (files.length === 0) return;
     const kind = kindRef.current;
+    const source = sourceRef.current;
 
     const queued = files.map((file) => ({
       file,
@@ -77,7 +85,11 @@ export function JobPhotos({ bookingId, photos, canManage }: Props) {
       for (const { file: original, opt } of queued) {
         // Shrink first: the upload rides in a server action, which Vercel
         // caps at 4.5 MB, and Android cameras save photos bigger than that.
-        const file = await shrinkPhoto(original);
+        // Stamping re-encodes at upload size, so it stands in for the shrink;
+        // a photo it couldn't decode comes back untouched and is shrunk as
+        // before.
+        const stamped = stamp ? await stampPhoto(original, source).catch(() => original) : original;
+        const file = stamped === original ? await shrinkPhoto(original) : stamped;
         if (file.size > SERVER_ACTION_UPLOAD_LIMIT) {
           URL.revokeObjectURL(opt.preview);
           setOptimistic((prev) => prev.filter((p) => p.id !== opt.id));

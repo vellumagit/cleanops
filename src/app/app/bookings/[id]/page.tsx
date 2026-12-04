@@ -25,7 +25,7 @@ import {
   formatDurationMinutes,
   humanizeEnum,
 } from "@/lib/format";
-import { fetchJobPhotos } from "@/lib/job-photos";
+import { fetchJobPhotos, orgStampsJobPhotos } from "@/lib/job-photos";
 import { memberDisplayName } from "@/lib/member-display";
 import { jobStillOpen } from "@/lib/crew-eligibility";
 import { InactiveCrewWarning } from "@/components/inactive-crew-warning";
@@ -364,7 +364,10 @@ export default async function BookingDetailPage({
 
   // Photos are read-visible to any org member (RLS enforces that). Upload
   // + delete UI only shows for owner/admin/manager on the admin side.
-  const photos = await fetchJobPhotos(booking.id, tz);
+  const [photos, stampPhotos] = await Promise.all([
+    fetchJobPhotos(booking.id, tz),
+    orgStampsJobPhotos(membership.organization_id),
+  ]);
   const homeMedia = booking.client?.id
     ? await fetchClientMedia(booking.client.id, { bookingId: booking.id })
     : [];
@@ -945,6 +948,7 @@ export default async function BookingDetailPage({
             bookingId={booking.id}
             photos={photos}
             canManage={canManagePhotos}
+            stamp={stampPhotos}
           />
 
           {/* The home itself: what the client sent, where the key is. */}

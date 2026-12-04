@@ -85,6 +85,9 @@ export type AutomationKey =
   // their own visits (src/lib/job-photos.ts). A feature switch, not a
   // message; off until the owner turns it on.
   | "client_job_photos"
+  // Print the date and time onto each job photo as it is added
+  // (src/lib/stamp-photo.ts). A feature switch; off until turned on.
+  | "stamp_job_photos"
   | "product_changelog_email"
   // Website lead alerts (src/lib/lead-alerts.ts). Email is on unless turned
   // off and ignores the master switch; the text is opt-in like every SMS.
@@ -146,6 +149,7 @@ const VALID_AUTOMATION_KEYS = new Set<AutomationKey>([
   "feed_visible",
   "divide_crew_hours",
   "client_job_photos",
+  "stamp_job_photos",
   "product_changelog_email",
   "lead_alert_email",
   "lead_alert_sms",

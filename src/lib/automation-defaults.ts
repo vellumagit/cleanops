@@ -149,6 +149,7 @@ export const BACKGROUND_AUTOMATION_KEYS: ReadonlySet<string> = new Set([
   "feed_visible",
   "divide_crew_hours",
   "client_job_photos",
+  "stamp_job_photos",
 ]);
 
 export type AutomationAudience = "client" | "team" | "background";

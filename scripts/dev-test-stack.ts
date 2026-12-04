@@ -189,7 +189,7 @@ async function main() {
   await sql("update public.clients set profile_id = $2 where id = $1", [client, jordanUser.id]);
   await sql(
     `update public.organizations
-        set automation_settings = coalesce(automation_settings, '{}'::jsonb) || '{"client_job_photos": {"enabled": true}}'::jsonb
+        set automation_settings = coalesce(automation_settings, '{}'::jsonb) || '{"client_job_photos": {"enabled": true}, "stamp_job_photos": {"enabled": true}}'::jsonb
       where id = $1`,
     [org],
   );

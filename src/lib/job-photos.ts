@@ -179,3 +179,31 @@ export async function fetchClientVisitPhotos(args: {
     .map((p) => ({ id: p.id, signed_url: urlByPath.get(p.storage_path) ?? "", kind: p.kind, created_at: p.created_at }))
     .filter((p) => p.signed_url);
 }
+
+/**
+ * Whether this company prints the date and time onto job photos as they are
+ * added (automation_settings.stamp_job_photos). Its own setting only: it
+ * doesn't answer to the automations master switch. On doubt, no stamp: a
+ * stamp can't be taken back off a photo.
+ */
+export async function orgStampsJobPhotos(organizationId: string): Promise<boolean> {
+  const { resolveAutomationEnabled } = await import("@/lib/automation-defaults");
+  const { prefetchedOrgSettings } = await import("@/lib/org-prefetch");
+  const primed = prefetchedOrgSettings(organizationId);
+  if (primed && primed.automation_settings !== undefined) {
+    return resolveAutomationEnabled(primed.automation_settings ?? null, "stamp_job_photos");
+  }
+  try {
+    const { createSupabaseAdminClient } = await import("@/lib/supabase/admin");
+    const { data } = (await createSupabaseAdminClient()
+      .from("organizations")
+      .select("automation_settings")
+      .eq("id", organizationId)
+      .maybeSingle()) as unknown as {
+      data: { automation_settings: Record<string, { enabled?: boolean } | undefined> | null } | null;
+    };
+    return resolveAutomationEnabled(data?.automation_settings ?? null, "stamp_job_photos");
+  } catch {
+    return false;
+  }
+}

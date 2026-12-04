@@ -348,7 +348,9 @@ export async function startApi(): Promise<Api> {
               return reply(409, { statusCode: "409", error: "Duplicate", message: "The resource already exists" });
             }
             stored.set(rest, body.length);
-            storedBytes.set(rest, body);
+            // The app uploads a File as a form; keep the file inside it, so
+            // a signed link serves the picture and not the form around it.
+            storedBytes.set(rest, fileInForm(body, String(req.headers["content-type"] ?? "")) ?? body);
             return reply(200, { Key: rest, Id: rest });
           }
           if (req.method === "DELETE") {
@@ -614,4 +616,23 @@ export async function startApi(): Promise<Api> {
       await real?.stop();
     },
   };
+}
+
+/** The first file in a multipart form body, or null when the body isn't one. */
+function fileInForm(body: Buffer, contentType: string): Buffer | null {
+  const boundary = /^multipart\/form-data;.*boundary=(?:"([^"]+)"|([^;]+))/i.exec(contentType);
+  if (!boundary) return null;
+  const mark = Buffer.from(`--${boundary[1] ?? boundary[2]}`);
+  let at = body.indexOf(mark);
+  while (at >= 0) {
+    const next = body.indexOf(mark, at + mark.length);
+    if (next < 0) break;
+    const headEnd = body.indexOf("\r\n\r\n", at);
+    if (headEnd > 0 && headEnd < next && /filename=/i.test(body.subarray(at, headEnd).toString("latin1"))) {
+      // The part ends with the line break before the next boundary.
+      return body.subarray(headEnd + 4, next - 2);
+    }
+    at = next;
+  }
+  return null;
 }

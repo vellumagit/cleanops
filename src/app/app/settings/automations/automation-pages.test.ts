@@ -19,7 +19,7 @@ function validKeys(): string[] {
 }
 
 describe("the Automations pages", () => {
-  it("hold every automation exactly once, with the two feature switches on How the team works", () => {
+  it("hold every automation exactly once, with the feature switches on How the team works and What clients can see", () => {
     const onPages = AUTOMATION_PAGES.flatMap((p) => pageKeys(p.id));
     const all = [...onPages, ...TEAM_FEATURES.map((f) => f.key), ...CLIENT_FEATURES.map((f) => f.key)];
     expect(new Set(all).size).toBe(all.length);

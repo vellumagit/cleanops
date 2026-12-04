@@ -598,7 +598,7 @@ export const AUTOMATION_PAGES: AutomationPage[] = [
   },
 ];
 
-/** The two feature switches on Settings → How the team works. */
+/** The feature switches on Settings → How the team works. */
 export const TEAM_FEATURES: AutomationDef[] = [
   {
     key: "feed_visible",
@@ -613,6 +613,13 @@ export const TEAM_FEATURES: AutomationDef[] = [
     description:
       "When two or more cleaners work a job together, show each of them their share of the hours (job length ÷ crew) in the field app. Does not change the visit window, pay, or the client's bill.",
     trigger: "Applies to any job with 2+ crew",
+  },
+  {
+    key: "stamp_job_photos",
+    title: "Stamp the date and time on job photos",
+    description:
+      "When on, every photo your team adds to a job gets the date and time printed in its corner, so the proof stays with the picture when it is downloaded or sent on. It uses the time the phone's camera recorded. Photos added before you turn this on are not changed, and a stamp can't be removed afterwards.",
+    trigger: "When a job photo is added",
   },
 ];
 

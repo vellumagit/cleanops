@@ -714,7 +714,12 @@ export default async function FieldJobDetailPage({
           unanswered shift they are empty or irrelevant, and they were exactly
           what the Accept button was buried beneath. */}
       {!needsAcceptance && (
-        <JobPhotos bookingId={booking.id} photos={photos} canManage={true} />
+        <JobPhotos
+          bookingId={booking.id}
+          photos={photos}
+          canManage={true}
+          stamp={resolveAutomationEnabled(orgAutoResult.data?.automation_settings ?? null, "stamp_job_photos")}
+        />
       )}
 
       {/* The home itself, as the client showed it: worth seeing before
