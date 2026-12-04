@@ -190,7 +190,15 @@ const EXTERNALLY_GATED_SMS_KEYS = new Set(["invoice_auto_send"]);
  * it's the consent request itself, so it cannot require prior consent. CTIA
  * permits a single opt-in invitation to an existing customer relationship.
  */
-const MANUAL_SMS_KEYS = new Set(["freelancer_offer_sms", "sms_opt_in_request"]);
+const MANUAL_SMS_KEYS = new Set([
+  "freelancer_offer_sms",
+  "sms_opt_in_request",
+  // Supply alerts to someone outside the company (lib/stock-alerts.ts). The
+  // office added that person by hand and the person said yes on their own
+  // page; that table, not an automation switch, decides whether one goes.
+  "stock_alert_invite_sms",
+  "stock_alert_sms",
+]);
 
 /**
  * Send an SMS on behalf of an org, passing through four gates:
@@ -238,7 +246,9 @@ export async function sendOrgSms(
   // their own gates below.
   const isClientFacing =
     CLIENT_FACING_SMS_KEYS.has(args.automationKey) ||
-    args.automationKey === "sms_opt_in_request";
+    args.automationKey === "sms_opt_in_request" ||
+    args.automationKey === "stock_alert_invite_sms" ||
+    args.automationKey === "stock_alert_sms";
   if (isClientFacing && isClientSmsPaused()) {
     console.log(
       `[sms] platform paused (CLIENT_SMS_PAUSED) — skipping ${args.automationKey} for org ${orgId}`,

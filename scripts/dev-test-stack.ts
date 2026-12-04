@@ -19,6 +19,7 @@
  *
  * The database lives in memory. Stop the script and it is gone.
  */
+import { createHmac } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,6 +30,9 @@ import { addBooking, addClient, addMember, addOrg } from "../test/db/harness";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const PORT = Number(process.env.PORT ?? 3100);
+
+/** Signs the supply-alert links below; the app is started with the same one. */
+const STOCK_LINK_SECRET = "test-stack-stock-links";
 
 async function main() {
   const api = await startApi();
@@ -215,6 +219,52 @@ async function main() {
     );
   }
 
+  // Supplies: cleaners can change counts, and three people outside the
+  // company are on the toilet paper, one in each state. Their pages open
+  // from the links written to dev-session.json (no sign-in).
+  await sql(
+    `update public.organizations
+        set automation_settings = coalesce(automation_settings, '{}'::jsonb) || '{"cleaners_update_supplies": {"enabled": true}}'::jsonb
+      where id = $1`,
+    [org],
+  );
+  const stock: Array<[string, number, number]> = [
+    ["Toilet paper (rolls)", 9, 6],
+    ["Paper towel", 3, 4],
+    ["Dishwasher tabs", 22, 10],
+    ["Hand soap refill", 5, 2],
+    ["Garbage bags, large", 14, 0],
+  ];
+  const stockIds: string[] = [];
+  for (const [name, quantity, threshold] of stock) {
+    const [{ id }] = await sql<{ id: string }>(
+      "insert into public.inventory_items (organization_id, name, category, quantity, reorder_threshold) values ($1, $2, 'consumable', $3, $4) returning id",
+      [org, name, quantity, threshold],
+    );
+    stockIds.push(id);
+  }
+  const supplies: Record<string, string> = { item: `http://localhost:${PORT}/app/inventory/${stockIds[0]}/edit` };
+  const linkKey = createHmac("sha256", STOCK_LINK_SECRET).update("sollos:stock-link:v1").digest();
+  for (const [name, email, status, channel] of [
+    ["Pia Marchetti", "pia@example.test", "invited", null],
+    ["Sam Okafor", "sam@example.test", "active", "email"],
+    ["Lena Brandt", "lena@example.test", "stopped", "email"],
+  ] as const) {
+    const [{ id }] = await sql<{ id: string }>(
+      `insert into public.stock_contacts (organization_id, name, email, status, channel, invited_at, invite_via, responded_at, stopped_at)
+       values ($1, $2, $3, $4, $5, now() - interval '2 days', 'email',
+               case when $4 = 'invited' then null else now() - interval '1 day' end,
+               case when $4 = 'stopped' then now() - interval '3 hours' end)
+       returning id`,
+      [org, name, email, status, channel],
+    );
+    for (const itemId of stockIds.slice(0, 2)) {
+      await sql("insert into public.inventory_item_watchers (organization_id, item_id, contact_id) values ($1, $2, $3)", [org, itemId, id]);
+    }
+    const sig = createHmac("sha256", linkKey).update(id.toLowerCase()).digest("base64url").slice(0, 32);
+    supplies[status] = `http://localhost:${PORT}/supplies/s1.${id.toLowerCase()}.${sig}`;
+  }
+
   // ── Who you can be ───────────────────────────────────────────────────────
   // jordan is the client: open /client after pasting.
   const people = { owner, manager, anna, bea, jordan: { userId: jordanUser.id } };
@@ -230,7 +280,7 @@ async function main() {
   mkdirSync(cacheDir, { recursive: true });
   writeFileSync(
     join(cacheDir, "dev-session.json"),
-    JSON.stringify({ app: `http://localhost:${PORT}`, org, ids: { today, done, next, invoice: invoice.id }, session }, null, 2),
+    JSON.stringify({ app: `http://localhost:${PORT}`, org, ids: { today, done, next, invoice: invoice.id }, supplies, session }, null, 2),
   );
   console.log(`[test-stack] database + PostgREST ready at ${api.url}`);
   console.log(`[test-stack] sessions written to ${join(cacheDir, "dev-session.json")} (valid for one hour)`);
@@ -238,7 +288,7 @@ async function main() {
 
   // ── The app, pointed at it, with every real secret blanked ───────────────
   // (test/db/app-process.ts, shared with the browser tests.)
-  const child = spawnApp(api, PORT);
+  const child = spawnApp(api, PORT, "inherit", { STOCK_LINK_SECRET });
   const shutdown = async () => {
     if (child.exitCode === null) child.kill();
     await api.stop().catch(() => {});

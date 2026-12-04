@@ -10,6 +10,7 @@ import {
   GraduationCap,
   ListChecks,
   MapPin,
+  Package,
   RefreshCw,
   Shield,
   XCircle,
@@ -28,6 +29,7 @@ import {
   resyncMyGoogleCalendarAction,
 } from "./actions";
 import { getOrgTimezone } from "@/lib/org-timezone";
+import { orgFeatureOn } from "@/lib/org-feature";
 
 export const metadata = { title: "Profile" };
 
@@ -111,7 +113,10 @@ export default async function FieldProfilePage() {
     .eq("assigned_to", membership.id)
     .is("completed_at", null)) as unknown as { count: number | null };
 
-  const [{ count: pendingPto }, { data: gcalConn }] = await Promise.all([
+  const [suppliesOn, { count: pendingPto }, { data: gcalConn }] = await Promise.all([
+    // Supplies shows only when the company lets cleaners change counts.
+    orgFeatureOn(membership.organization_id, "cleaners_update_supplies"),
+
     // Pending time-off count — surfaces on the Time off row so an open
     // request is visible without opening the page.
     admin
@@ -214,6 +219,14 @@ export default async function FieldProfilePage() {
           hint="Things the office has asked you to do"
           badge={openTasks ? `${openTasks} to do` : null}
         />
+        {suppliesOn && (
+          <NavRow
+            href="/field/supplies"
+            icon={Package}
+            title="Supplies"
+            hint="Change a count, or say something is running low"
+          />
+        )}
         <NavRow
           href="/field/training"
           icon={GraduationCap}

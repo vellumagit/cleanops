@@ -59,6 +59,7 @@ const TENANT_TABLES = [
   "freelancer_contacts",
   "integration_connections",
   "integration_events",
+  "inventory_item_watchers",
   "inventory_items",
   "inventory_log",
   "invitations",
@@ -87,6 +88,7 @@ const TENANT_TABLES = [
   "push_subscriptions",
   "reviews",
   "scheduler_views",
+  "stock_contacts",
   "subscriptions",
   "tasks",
   "time_entries",
@@ -369,7 +371,9 @@ export const PURGE_TABLE_ORDER: readonly string[] = [
   "subcontractor_payouts",
   "pto_requests",
   "pto_balances",
-  // Inventory + training
+  // Inventory + training (watchers point at items and at stock_contacts)
+  "inventory_item_watchers",
+  "stock_contacts",
   "inventory_log",
   "inventory_items",
   "training_assignments",

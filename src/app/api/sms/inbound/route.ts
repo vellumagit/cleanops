@@ -268,6 +268,16 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  // And for anyone outside the company getting supply alerts on this
+  // number (lib/stock-alerts.ts): STOP stops them; YES or START is their yes.
+  try {
+    const { stockContactsReplied } = await import("@/lib/stock-alerts");
+    const changed = await stockContactsReplied(admin, orgRow.id, from, isStop ? "stop" : "start");
+    if (changed) console.log(`[sms/inbound] supply alerts ${isStop ? "stopped" : "started"} for ${changed} contact(s) in org ${orgRow.id}`);
+  } catch (err) {
+    console.error("[sms/inbound] supply-alert reply not recorded:", err);
+  }
+
   // Mandatory confirmation reply.
   if (isStop) {
     // "Cancel my Friday clean" unsubscribes (above) and is also a message

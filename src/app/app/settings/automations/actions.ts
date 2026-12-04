@@ -88,6 +88,9 @@ export type AutomationKey =
   // Print the date and time onto each job photo as it is added
   // (src/lib/stamp-photo.ts). A feature switch; off until turned on.
   | "stamp_job_photos"
+  // Cleaners get a Supplies screen and can change an item's count from
+  // their phone (src/app/field/supplies). A feature switch; off until on.
+  | "cleaners_update_supplies"
   | "product_changelog_email"
   // Website lead alerts (src/lib/lead-alerts.ts). Email is on unless turned
   // off and ignores the master switch; the text is opt-in like every SMS.
@@ -150,6 +153,7 @@ const VALID_AUTOMATION_KEYS = new Set<AutomationKey>([
   "divide_crew_hours",
   "client_job_photos",
   "stamp_job_photos",
+  "cleaners_update_supplies",
   "product_changelog_email",
   "lead_alert_email",
   "lead_alert_sms",

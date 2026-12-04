@@ -621,6 +621,13 @@ export const TEAM_FEATURES: AutomationDef[] = [
       "When on, every photo your team adds to a job gets the date and time printed in its corner, so the proof stays with the picture when it is downloaded or sent on. It uses the time the phone's camera recorded. Photos added before you turn this on are not changed, and a stamp can't be removed afterwards.",
     trigger: "When a job photo is added",
   },
+  {
+    key: "cleaners_update_supplies",
+    title: "Cleaners can update supplies",
+    description:
+      "When on, your cleaners get a Supplies screen in their app. They can see every inventory item, change its count, or press Running low. Low-stock alerts then go out as usual, including to anyone outside the company you added to an item. When off, only owners, admins and managers change counts.",
+    trigger: "Cleaner app",
+  },
 ];
 
 /**

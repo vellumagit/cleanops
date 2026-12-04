@@ -2236,3 +2236,98 @@ export function clientMessageEmail(args: {
 
   return { subject: args.subject, html, text };
 }
+
+// ---------------------------------------------------------------------------
+// Supply alerts for someone outside the company (src/lib/stock-alerts.ts)
+// ---------------------------------------------------------------------------
+
+/** The one message a person gets before they say yes: the question itself. */
+export function stockInviteEmail(args: {
+  name: string;
+  orgName: string;
+  items: string[];
+  link: string;
+  brandColor?: string;
+  logoUrl?: string;
+}) {
+  const firstName = args.name.trim().split(/\s+/)[0] || args.name;
+  const list = args.items.length ? args.items.join(", ") : "the supplies we keep for you";
+  const subject = `${args.orgName} can tell you when supplies run low`;
+  const html = layout(
+    `
+    <h1 style="margin:0 0 8px;font-size:22px;font-weight:700;letter-spacing:-0.02em;color:#18181b;line-height:1.3;">Want to know when supplies run low?</h1>
+    <p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#27272a;">Hi ${escapeHtml(firstName)},</p>
+    <p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#27272a;">
+      <strong style="color:#18181b;">${escapeHtml(args.orgName)}</strong> can send you a short message when this runs low:
+      <strong style="color:#18181b;">${escapeHtml(list)}</strong>.
+    </p>
+    <p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:#27272a;">
+      You choose email or text, and you can stop at any time. Nothing is sent unless you say yes.
+    </p>
+    ${button("Yes, tell me", args.link, args.brandColor ? `#${args.brandColor.replace(/^#/, "")}` : DEFAULT_BRAND)}
+    <p style="margin:0;font-size:12px;line-height:1.5;color:#a1a1aa;">
+      If you'd rather not, ignore this email. You won't be asked again.
+    </p>
+    `,
+    {
+      brandColor: args.brandColor,
+      orgName: args.orgName,
+      logoUrl: args.logoUrl,
+      preheader: `${args.orgName} can message you when ${list} runs low. Only if you say yes.`,
+    },
+  );
+  const text = [
+    `Hi ${firstName},`,
+    "",
+    `${args.orgName} can send you a short message when this runs low: ${list}.`,
+    "You choose email or text, and you can stop at any time. Nothing is sent unless you say yes.",
+    "",
+    `Yes, tell me: ${args.link}`,
+    "",
+    "If you'd rather not, ignore this email. You won't be asked again.",
+  ].join("\n");
+  return { subject, html, text };
+}
+
+/** An item has just dropped to its low-stock level. */
+export function stockLowEmail(args: {
+  name: string;
+  orgName: string;
+  itemName: string;
+  quantity: number;
+  link: string;
+  brandColor?: string;
+  logoUrl?: string;
+}) {
+  const firstName = args.name.trim().split(/\s+/)[0] || args.name;
+  const left = args.quantity === 0 ? "There is none left." : `There ${args.quantity === 1 ? "is" : "are"} ${args.quantity} left.`;
+  const subject = `Running low: ${args.itemName}`;
+  const html = layout(
+    `
+    <h1 style="margin:0 0 8px;font-size:22px;font-weight:700;letter-spacing:-0.02em;color:#18181b;line-height:1.3;">${escapeHtml(args.itemName)} is running low</h1>
+    <p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#27272a;">Hi ${escapeHtml(firstName)},</p>
+    <p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:#27272a;">
+      ${escapeHtml(left)} ${escapeHtml(args.orgName)} asked us to let you know so you can send more.
+    </p>
+    <p style="margin:0;font-size:12px;line-height:1.5;color:#a1a1aa;">
+      You asked ${escapeHtml(args.orgName)} for these messages.
+      <a href="${escapeAttr(args.link)}" style="color:#71717a;">Stop them or switch to text</a>.
+    </p>
+    `,
+    {
+      brandColor: args.brandColor,
+      orgName: args.orgName,
+      logoUrl: args.logoUrl,
+      preheader: `${left} ${args.orgName} asked us to let you know.`,
+    },
+  );
+  const text = [
+    `Hi ${firstName},`,
+    "",
+    `${args.itemName} is running low. ${left}`,
+    `${args.orgName} asked us to let you know so you can send more.`,
+    "",
+    `You asked ${args.orgName} for these messages. Stop them or switch to text: ${args.link}`,
+  ].join("\n");
+  return { subject, html, text };
+}
