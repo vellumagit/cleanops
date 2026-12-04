@@ -162,6 +162,8 @@ The tabs along the bottom are **Home**, **My cleans**, **New clean**, and **Invo
 
 Tapping a visit shows the service, status, date and time, roughly how long it takes, the address, and who's coming (**Your cleaner** or **Your cleaners**). Visits that aren't cancelled have **Add to Google Calendar** and **Apple / Outlook (.ics)** links.
 
+**Photos from this visit.** When you've turned on **Clients can see job photos** (at the bottom of [Messages to clients](/app/settings/automations/clients), under **What clients can see**), the visit also shows every photo your team added to it, grouped as Before, After and Other, each with the date and time it was added. Tapping one opens it full size. Clients can look but can't add or delete, and they only ever see photos of their own visits. The switch is off until you turn it on; while it's off the section isn't shown at all. **Home photos & videos** are never shown to clients this way.
+
 For a confirmed or pending visit that hasn't started, the client has three buttons.
 
 **Leave a note for this visit.** For example, "Please skip the bathroom this week, it's just been redone." The note:
@@ -243,6 +245,8 @@ A client who calls instead of using the portal loses nothing. On the booking, th
 > Client notes are kept apart from the booking's own notes on purpose. A booking note saved "for this and future visits" becomes a standing instruction for the whole series. A client's "just this week" must never do that, and through this channel it can't.
 
 ## Common questions
+
+**Can my clients see the before and after photos?** Yes, once you turn on **Clients can see job photos** in [Messages to clients](/app/settings/automations/clients). They sign in to the portal, open the visit, and the photos are there with the time each was added. It's off by default.
 
 **My client says the invite link doesn't work.** Links work once and expire after 14 days. Press **Resend invite** (or **Invite pending**) on their profile and use the new link. Sending again switches the old link off.
 

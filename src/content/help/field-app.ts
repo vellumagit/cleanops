@@ -131,7 +131,9 @@ On an unanswered shift, photos, the checklist and Manage shift stay hidden until
 1. Tap **Before**, **After**, or the extra-photo button.
 2. Tap **Take photo** to use the camera, or **From gallery** to pick photos already on the phone (several at once is fine).
 
-Photos are shrunk on the phone before they upload, so they go through on weak signal. JPG, PNG, HEIC and WebP all work. They're grouped under Before, After and Other, and the office sees them on the booking. A photo can be deleted by whoever added it, or by a manager.
+Photos are shrunk on the phone before they upload, so they go through on weak signal. JPG, PNG, HEIC and WebP all work. They're grouped under Before, After and Other, and the office sees them on the booking. Each photo shows the date and time it was added underneath. A photo can be deleted by whoever added it, or by a manager.
+
+If you've turned on **Stamp the date and time on job photos** in [Settings → How the team works](/app/settings/team), that date and time is also printed into the corner of the picture itself, using the time the phone's camera recorded. If you've turned on **Clients can see job photos**, the client sees these photos in their portal. See [Bookings](help:bookings#photos).
 
 ### Home photos & videos
 
@@ -177,7 +179,7 @@ The dashboard's **Needs you** list also shows jobs that should have started and 
 ## Profile
 
 - **Who you are** — name, role and company, with **Full name** and **Phone** fields and **Save changes**.
-- **My work** — **My pay**, **My hours**, **My availability**, **Time off** (with a "pending" count), **My tasks** and **Training modules**.
+- **My work** — **My pay**, **My hours**, **My availability**, **Time off** (with a "pending" count), **My tasks** and **Training modules**. **Supplies** also shows here when you've turned on **Cleaners can update supplies**: a list of every inventory item with minus and plus buttons and **Running low**. See [Inventory](help:inventory#cleaners-updating-supplies).
 - **Notifications & calendar** — the **Push notifications** switch ("Notifications on (tap to disable)") and **Google Calendar**. **Connect Google Calendar** puts their assigned jobs on their own calendar and keeps the events updated as the schedule changes. Once connected, the options are **Re-sync upcoming jobs**, **Switch account** and **Disconnect**. If they didn't allow calendar access on Google's screen, it asks them to **Reconnect & allow Calendar**. Office users can also choose between only their own jobs and the whole team's.
 - **Account & privacy** — **Security**, plus a plain note that their location is recorded when they clock in or out of a job, seen only by their employer.
 

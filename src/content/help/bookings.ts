@@ -124,7 +124,12 @@ Drag a job to a new time or person on the scheduler (owners, admins and managers
 
 ## Photos
 
-**Job photos** are taken on the job: tap **Before**, **After**, or **Other**, then **Take photo** to use the camera or **From gallery** to add pictures already on the phone (several at once is fine). Big photos are shrunk on the phone before they upload, so they go through on slow data too. The office sees them on the booking.
+**Job photos** are taken on the job: tap **Before**, **After**, or **Other**, then **Take photo** to use the camera or **From gallery** to add pictures already on the phone (several at once is fine). Big photos are shrunk on the phone before they upload, so they go through on slow data too. The office sees them on the booking, and each photo shows the date and time it was added underneath.
+
+Two switches change what happens with job photos. Both are off until you turn them on:
+
+- **Stamp the date and time on job photos** ([Settings → How the team works](/app/settings/team)) prints the date and time into the corner of the picture itself, so it's still there when the photo is downloaded or sent to someone. It uses the time the phone's camera recorded. Only photos added after you turn it on are stamped, and a stamp can't be taken off afterwards.
+- **Clients can see job photos** (at the bottom of [Messages to clients](/app/settings/automations/clients), under **What clients can see**) shows a signed-in client the photos of their own visits, with the time each was added. They can't add or delete. See [The client portal](help:client-portal#a-visit).
 
 **Home photos & videos** are about the place itself, not one clean: the pictures and videos a client sends for a quote, where the key is, the state the home was in before you started. Add them on the client's profile or on a booking (owners, admins and managers) with **Take photo**, **Record video** or **From gallery**, plus an optional note. On a booking, **Keep with the client, so every visit shows it** decides whether one follows the client or belongs to that booking only. Everyone on the team sees them on the job, so a cleaner going somewhere for the first time knows what to expect. Videos can be up to 50 MB each, roughly 30 seconds of phone video.
 

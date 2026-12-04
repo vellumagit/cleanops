@@ -201,10 +201,16 @@ None of these send anything; they change records inside Sollos.
 
 ## How the team works
 
-**Settings → How the team works** holds two features you can switch on. Neither sends anything, and neither depends on the master switch.
+**Settings → How the team works** holds features you can switch on. All start off, and none depends on the master switch.
 
 - **Show team feed** — shows the **Feed** in the office and field app. Off hides it.
 - **Divide team-job hours across the crew** — on a job with two or more cleaners, the field app shows each their share of the hours. Doesn't change the visit window, pay or the client's bill.
+- **Stamp the date and time on job photos** — prints the date and time in the corner of every photo the team adds to a job from then on, so the proof stays with the picture when it's downloaded or sent on. Earlier photos aren't changed, and a stamp can't be removed. See [Bookings](help:bookings#photos).
+- **Cleaners can update supplies** — gives cleaners a **Supplies** screen in the field app where they change a count or press **Running low**. See [Inventory](help:inventory#cleaners-updating-supplies).
+
+One more switch of this kind sits at the bottom of [Messages to clients](/app/settings/automations/clients), under **What clients can see**:
+
+- **Clients can see job photos** — a client who signs in to the portal sees the photos your team added to their own visits, each with the date and time it was added. They can look, not add or delete. Off keeps photos with your team. See [The client portal](help:client-portal#a-visit).
 
 ## On the subject pages
 
