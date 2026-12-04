@@ -471,7 +471,13 @@ async function approvedClashes(
   if (!posted || !mayBookAnyway(role) || visit.crew.length === 0) return null;
   try {
     const clashes = await clashesFor(createSupabaseAdminClient(), organizationId, [visit]);
-    return clashes.length > 0 && clashKey(clashes) === posted ? clashes : null;
+    if (clashes.length > 0 && clashKey(clashes) === posted) return clashes;
+    // A press that is not honoured is refused again with the same words,
+    // so the reason is written down for whoever has to look.
+    console.error(
+      `[bookings] Book anyway not honoured for ${visit.bookingId ?? "a new visit"}: pressed for "${posted}", clashes now "${clashKey(clashes)}"`,
+    );
+    return null;
   } catch (err) {
     console.error("[bookings] could not re-check the clashes for Book anyway:", err);
     return null;

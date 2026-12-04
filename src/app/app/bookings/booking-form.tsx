@@ -604,13 +604,23 @@ export function BookingForm({
   // clashes. "Book anyway" posts it; a plain Save does not, so keeping an
   // overlap is always a press of its own (actions.ts, approvedClashes).
   const overlapKey = (state.values as { confirm_overlap?: string } | undefined)?.confirm_overlap ?? "";
+  //
+  // The answer waits in a ref and is written into the field as the form
+  // is sent (onSubmit). Written straight into the field it was lost
+  // whenever the save stopped to ask "notify the client?": a hidden
+  // field's value is its default value, so the redraw that opens that
+  // question put it back to empty, and the press arrived with no key.
+  // Svitlana moved Amanda SJ's visit onto Leslie Saumer's time on
+  // 2026-12-04 and was refused again on every press.
   const overlapInputRef = useRef<HTMLInputElement>(null);
+  const overlapAnswerRef = useRef("");
   function bookAnyway() {
-    if (overlapInputRef.current) overlapInputRef.current.value = overlapKey;
+    overlapAnswerRef.current = overlapKey;
     formRef.current?.requestSubmit();
   }
   useEffect(() => {
     // Each answer from the server re-arms it: only the press posts the key.
+    overlapAnswerRef.current = "";
     if (overlapInputRef.current) overlapInputRef.current.value = "";
   }, [state]);
 
@@ -621,11 +631,13 @@ export function BookingForm({
   // the key; a plain Save posts neither, and is asked again.
   const handSetKeyValue = (state.values as { series_hand_set?: string } | undefined)?.series_hand_set ?? "";
   const handSetInputRef = useRef<HTMLInputElement>(null);
+  const handSetAnswerRef = useRef("");
   function answerHandSet(answer: "keep" | "replace") {
-    if (handSetInputRef.current) handSetInputRef.current.value = `${answer}|${handSetKeyValue}`;
+    handSetAnswerRef.current = `${answer}|${handSetKeyValue}`;
     formRef.current?.requestSubmit();
   }
   useEffect(() => {
+    handSetAnswerRef.current = "";
     if (handSetInputRef.current) handSetInputRef.current.value = "";
   }, [state]);
 
@@ -720,6 +732,10 @@ export function BookingForm({
       // taught us why: an unexpected client message mid-save is a trust
       // problem, in both directions.
       onSubmit={(e) => {
+        // The answers to "Book anyway" and "changed by hand" go in as the
+        // form is sent, whichever button or question sent it.
+        if (overlapInputRef.current) overlapInputRef.current.value = overlapAnswerRef.current;
+        if (handSetInputRef.current) handSetInputRef.current.value = handSetAnswerRef.current;
         if (mode !== "edit") return;
         if (notifyDecidedRef.current) return;
         if (!wouldNotifyClient) {
@@ -1690,7 +1706,19 @@ export function BookingForm({
         </SubmitButton>
       </div>
 
-      <Dialog open={notifyDialogOpen} onOpenChange={setNotifyDialogOpen}>
+      <Dialog
+        open={notifyDialogOpen}
+        onOpenChange={(next) => {
+          // Closed without choosing: nothing is sent, and the answers that
+          // were waiting to go with it are dropped, so a plain Save
+          // afterwards is not a Book anyway.
+          if (!next) {
+            overlapAnswerRef.current = "";
+            handSetAnswerRef.current = "";
+          }
+          setNotifyDialogOpen(next);
+        }}
+      >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Tell the client about this change?</DialogTitle>

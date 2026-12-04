@@ -111,17 +111,19 @@ function AssignCrewDialogBody({
   // Sync local selection to the booking's current crew whenever the dialog
   // opens for a (possibly different) booking. One-time setState on open is
   // the intended pattern here.
+  // Keyed on who the saved crew is, not on the list object. The board
+  // hands over a new list every time it redraws, and with the list itself
+  // here each redraw put the ticks back to the saved crew, under a
+  // refusal that still named the person just picked.
+  const savedCrewKey = [initialPrimaryId ?? "", ...initialAdditionalIds].join(",");
   useEffect(() => {
     if (!open) return;
     /* eslint-disable react-hooks/set-state-in-effect */
-    setSelectedIds([
-      ...(initialPrimaryId ? [initialPrimaryId] : []),
-      ...initialAdditionalIds,
-    ]);
+    setSelectedIds(savedCrewKey.split(",").filter(Boolean));
     setUpdateScope("this_only");
     setConfirming(false);
     /* eslint-enable react-hooks/set-state-in-effect */
-  }, [open, bookingId, initialPrimaryId, initialAdditionalIds]);
+  }, [open, bookingId, savedCrewKey]);
 
   // Saved with something to know (a series save left someone off some
   // visits): stay open and say it, rather than close on it.
