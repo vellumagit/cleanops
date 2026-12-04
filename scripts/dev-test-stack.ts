@@ -22,6 +22,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { crc32, deflateSync } from "node:zlib";
 import { startApi } from "../test/db/api";
 import { spawnApp } from "../test/db/app-process";
 import { addBooking, addClient, addMember, addOrg } from "../test/db/harness";
@@ -180,8 +181,43 @@ async function main() {
     [org],
   );
 
+  // Jordan can sign in to the client side, the company shows clients the
+  // photos of their visits, and yesterday's finished visit has four.
+  const [jordanUser] = await sql<{ id: string }>(
+    "insert into auth.users (email, raw_user_meta_data) values ('jordan@example.test', '{}'::jsonb) returning id",
+  );
+  await sql("update public.clients set profile_id = $2 where id = $1", [client, jordanUser.id]);
+  await sql(
+    `update public.organizations
+        set automation_settings = coalesce(automation_settings, '{}'::jsonb) || '{"client_job_photos": {"enabled": true}}'::jsonb
+      where id = $1`,
+    [org],
+  );
+  const seedPhotos = [
+    ["before", [120, 104, 92], 126],
+    ["before", [96, 110, 122], 124],
+    ["after", [226, 232, 238], 63],
+    ["after", [214, 228, 216], 61],
+  ] as const;
+  for (const [kind, rgb, minutesAgo] of seedPhotos) {
+    const [{ id }] = await sql<{ id: string }>("select gen_random_uuid() as id");
+    const path = `${org}/${done}/${id}.png`;
+    const put = await fetch(`${api.url}/storage/v1/object/job-photos/${path}`, {
+      method: "POST",
+      headers: { authorization: "Bearer seed", "content-type": "image/png" },
+      body: new Uint8Array(seedPng(rgb)),
+    });
+    if (!put.ok) throw new Error(`seed photo not stored: ${put.status}`);
+    await sql(
+      `insert into public.job_photos (id, organization_id, booking_id, storage_path, kind, mime_type, uploaded_by, created_at)
+       values ($1, $2, $3, $4, $5, 'image/png', $6, $7)`,
+      [id, org, done, path, kind, anna.membershipId, ago(60 * 26 - (126 - minutesAgo))],
+    );
+  }
+
   // ── Who you can be ───────────────────────────────────────────────────────
-  const people = { owner, manager, anna, bea };
+  // jordan is the client: open /client after pasting.
+  const people = { owner, manager, anna, bea, jordan: { userId: jordanUser.id } };
   const session: Record<string, { cookie: string; paste: string }> = {};
   for (const [name, who] of Object.entries(people)) {
     const [cookie] = api.sessionCookies(who.userId, `${name}@example.test`);
@@ -217,3 +253,35 @@ main().catch((err) => {
   console.error("[test-stack] failed to start:", err);
   process.exit(1);
 });
+
+/** A 480x480 PNG: a soft top-to-bottom gradient of one colour, a stand-in for a room. */
+function seedPng(rgb: readonly [number, number, number]): Buffer {
+  const size = 480;
+  const raw = Buffer.alloc(size * (1 + size * 3));
+  for (let y = 0; y < size; y++) {
+    const row = y * (1 + size * 3);
+    const shade = 1 - (y / size) * 0.35;
+    for (let x = 0; x < size; x++) {
+      const light = 1 - Math.abs(x - size / 2) / size / 2;
+      for (let c = 0; c < 3; c++) raw[row + 1 + x * 3 + c] = Math.round(rgb[c] * shade * light);
+    }
+  }
+  const chunk = (type: string, data: Buffer) => {
+    const body = Buffer.concat([Buffer.from(type, "ascii"), data]);
+    const len = Buffer.alloc(4);
+    len.writeUInt32BE(data.length);
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(crc32(body) >>> 0);
+    return Buffer.concat([len, body, crc]);
+  };
+  const head = Buffer.alloc(13);
+  head.writeUInt32BE(size, 0);
+  head.writeUInt32BE(size, 4);
+  head.set([8, 2, 0, 0, 0], 8);
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", head),
+    chunk("IDAT", deflateSync(raw)),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}

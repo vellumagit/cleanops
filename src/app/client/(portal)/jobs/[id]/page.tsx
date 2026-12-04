@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft, Clock, MapPin, User, FileText } from "lucide-react";
+import { Camera, ChevronLeft, Clock, MapPin, User, FileText } from "lucide-react";
 import { requireClient } from "@/lib/client-auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -12,6 +12,7 @@ import { ClientJobActions } from "./job-actions";
 import { SaidList, type SaidItem } from "./said-list";
 import { visitMoveState } from "@/lib/visit-move";
 import { visitLinkFor } from "@/lib/visit-link";
+import { fetchClientVisitPhotos, type ClientVisitPhoto } from "@/lib/job-photos";
 
 export const metadata = { title: "Your visit" };
 
@@ -141,6 +142,22 @@ export default async function ClientJobPage({
   const moveLink = move.allowed ? await visitLinkFor(booking.id) : null;
   const service = booking.service_type_label ?? humanizeEnum(booking.service_type);
 
+  // The crew's photos of this visit, when the company shows them to clients.
+  const photos = await fetchClientVisitPhotos({
+    bookingId: booking.id,
+    clientId: client.id,
+    organizationId: client.organization_id,
+  });
+  const photoGroups = (
+    [
+      ["before", "Before"],
+      ["after", "After"],
+      ["other", "Other"],
+    ] as const
+  )
+    .map(([kind, title]) => ({ title, photos: photos.filter((p) => p.kind === kind) }))
+    .filter((g) => g.photos.length > 0);
+
   // In the client's own words: what they wrote, not how the office's record
   // of it reads.
   const saidItems: SaidItem[] = said.map((r) => {
@@ -266,6 +283,32 @@ export default async function ClientJobPage({
         moveHref={moveLink ? `${new URL(moveLink).pathname}/move` : null}
       />
 
+      {photoGroups.length > 0 && (
+        <div className="rounded-xl border border-border bg-card p-5" data-visit-photos>
+          <h2 className="flex items-center gap-2 text-sm font-semibold">
+            <Camera className="h-4 w-4 text-muted-foreground" />
+            Photos from this visit
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Taken by {crewNames.length === 1 ? "your cleaner" : "your cleaners"}. Tap one to see it full size.
+          </p>
+          <div className="mt-4 space-y-5">
+            {photoGroups.map((g) => (
+              <div key={g.title}>
+                <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  {g.title}
+                </h3>
+                <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  {g.photos.map((p) => (
+                    <VisitPhoto key={p.id} photo={p} title={g.title} tz={tz} />
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {saidItems.length > 0 && (
         <div className="rounded-xl border border-border bg-card p-5">
           <h2 className="flex items-center gap-2 text-sm font-semibold">
@@ -276,5 +319,29 @@ export default async function ClientJobPage({
         </div>
       )}
     </div>
+  );
+}
+
+/** One photo, with when it was added: the record a client keeps of the day. */
+function VisitPhoto({ photo, title, tz }: { photo: ClientVisitPhoto; title: string; tz: string }) {
+  const when = formatDateTime(photo.created_at, tz);
+  return (
+    <li>
+      <a
+        href={photo.signed_url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="block aspect-square overflow-hidden rounded-lg border border-border bg-muted"
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={photo.signed_url}
+          alt={`${title} photo, added ${when}`}
+          loading="lazy"
+          className="h-full w-full object-cover"
+        />
+      </a>
+      <p className="mt-1.5 text-xs text-muted-foreground">{when}</p>
+    </li>
   );
 }

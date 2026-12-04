@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { automationAudience } from "@/lib/automation-defaults";
-import { AUTOMATION_PAGES, TEAM_FEATURES, pageKeys, pageOf } from "./automation-pages";
+import { AUTOMATION_PAGES, CLIENT_FEATURES, TEAM_FEATURES, pageKeys, pageOf } from "./automation-pages";
 
 /** Every key the save action accepts (VALID_AUTOMATION_KEYS in actions.ts). */
 function validKeys(): string[] {
@@ -21,7 +21,7 @@ function validKeys(): string[] {
 describe("the Automations pages", () => {
   it("hold every automation exactly once, with the two feature switches on How the team works", () => {
     const onPages = AUTOMATION_PAGES.flatMap((p) => pageKeys(p.id));
-    const all = [...onPages, ...TEAM_FEATURES.map((f) => f.key)];
+    const all = [...onPages, ...TEAM_FEATURES.map((f) => f.key), ...CLIENT_FEATURES.map((f) => f.key)];
     expect(new Set(all).size).toBe(all.length);
     expect([...all].sort()).toEqual([...validKeys()].sort());
   });
@@ -35,7 +35,7 @@ describe("the Automations pages", () => {
   });
 
   it("keep the feature switches off the automation pages", () => {
-    for (const f of TEAM_FEATURES) expect(pageOf(f.key)).toBeNull();
+    for (const f of [...TEAM_FEATURES, ...CLIENT_FEATURES]) expect(pageOf(f.key)).toBeNull();
   });
 
   it("offer Turn all of these on only where nothing reaches a client or changes money", () => {

@@ -322,3 +322,60 @@ describe.skipIf(!hasPostgrest)("a booking request, from the client", { timeout: 
     expect(outbox.email.map((e) => e.to)).toContain(clientEmail);
   });
 });
+
+describe.skipIf(!hasPostgrest)("photos of a visit, for the client", { timeout: 120_000 }, () => {
+  const jpeg = () => new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0])], "kitchen.jpg", { type: "image/jpeg" });
+
+  it("are hidden until the owner turns them on; then a client sees their own visit's photos and nobody else's", async () => {
+    const { uploadJobPhotoAction } = await import("@/app/field/jobs/[id]/photo-actions");
+    const { toggleAutomationAction } = await import("@/app/app/settings/automations/actions");
+    const { fetchClientVisitPhotos } = await import("@/lib/job-photos");
+    const c = await company();
+    const me = await portalClient(c.org, "Pia Host");
+    const other = await portalClient(c.org, "Someone Else");
+    const mine = await visit(c.org, me.client, -1, { crew: c.anna, status: "completed" });
+    const theirs = await visit(c.org, other.client, -2, { crew: c.anna, status: "completed" });
+
+    const add = async (booking: string, kind: string) => {
+      const f = new FormData();
+      f.set("booking_id", booking);
+      f.set("kind", kind);
+      f.set("photo", jpeg());
+      const r = await asUser(c.anna.userId, () => uploadJobPhotoAction(f));
+      expect(r, JSON.stringify(r)).toMatchObject({ ok: true });
+    };
+    await add(mine, "before");
+    await add(mine, "after");
+    await add(theirs, "after");
+
+    const ask = (booking: string, client: string, org = c.org) => fetchClientVisitPhotos({ bookingId: booking, clientId: client, organizationId: org });
+
+    // Off to start with: photos were staff-only before this existed.
+    expect(await ask(mine, me.client)).toEqual([]);
+
+    // A cleaner can't turn it on; the owner can.
+    await asUser(c.anna.userId, () => toggleAutomationAction(form({ key: "client_job_photos", enabled: "true" })));
+    expect(await ask(mine, me.client)).toEqual([]);
+    await asUser(c.owner.userId, () => toggleAutomationAction(form({ key: "client_job_photos", enabled: "true" })));
+
+    const seen = await ask(mine, me.client);
+    expect(seen.map((p) => p.kind)).toEqual(["before", "after"]);
+    for (const p of seen) {
+      expect(p.signed_url).toContain(`job-photos/${c.org}/${mine}/`);
+      expect(Number.isNaN(Date.parse(p.created_at))).toBe(false);
+      // Nothing about who took it.
+      expect(Object.keys(p).sort()).toEqual(["created_at", "id", "kind", "signed_url"]);
+    }
+
+    // Someone else's visit, asked for as me: nothing.
+    expect(await ask(theirs, me.client)).toEqual([]);
+    // My visit, asked for under another company: nothing.
+    const elsewhere = await addOrg(api.sql, "Elsewhere Co");
+    expect(await ask(mine, me.client, elsewhere)).toEqual([]);
+
+    // Off again, and they are gone from the client's side; the team keeps them.
+    await asUser(c.owner.userId, () => toggleAutomationAction(form({ key: "client_job_photos", enabled: "false" })));
+    expect(await ask(mine, me.client)).toEqual([]);
+    expect(await api.sql("select 1 from public.job_photos where booking_id = $1", [mine])).toHaveLength(2);
+  });
+});

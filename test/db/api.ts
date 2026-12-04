@@ -247,6 +247,9 @@ export async function startApi(): Promise<Api> {
 
   let recording: Traffic[] | null = null;
   const stored = new Map<string, number>();
+  // The bytes too, so a signed link opened in a browser shows the picture
+  // (the test-stack preview). Dropped with the size on removal.
+  const storedBytes = new Map<string, Buffer>();
 
   const proxy: Server = createServer((req, res) => {
     const chunks: Buffer[] = [];
@@ -305,9 +308,37 @@ export async function startApi(): Promise<Api> {
             res.writeHead(status, { "content-type": "application/json" });
             res.end(JSON.stringify(body));
           };
+          // A signed link, opened: the file itself. No key, like the real one.
+          if (req.method === "GET" && rest.startsWith("sign/")) {
+            const file = storedBytes.get(rest.slice("sign/".length));
+            if (!file) return reply(404, { statusCode: "404", error: "not_found", message: "Object not found" });
+            const type = /\.png$/i.test(rest) ? "image/png" : /\.jpe?g$/i.test(rest) ? "image/jpeg" : "application/octet-stream";
+            res.writeHead(200, { "content-type": type, "content-length": String(file.length) });
+            res.end(file);
+            return;
+          }
           if (!req.headers.authorization) return reply(401, { error: "no key" });
           if (req.method === "POST" && rest.startsWith("sign/")) {
             const key = rest.slice("sign/".length);
+            // Several at once (createSignedUrls): the bucket alone in the
+            // path, the files in the body, one answer per file.
+            let many: string[] | null = null;
+            try {
+              const parsed = JSON.parse(Buffer.concat(chunks).toString("utf8")) as { paths?: string[] };
+              if (Array.isArray(parsed.paths)) many = parsed.paths;
+            } catch {
+              many = null;
+            }
+            if (many) {
+              return reply(
+                200,
+                many.map((p) =>
+                  stored.has(`${key}/${p}`)
+                    ? { error: null, path: p, signedURL: `/object/sign/${key}/${p}?token=test` }
+                    : { error: "Either the object does not exist or you do not have access to it", path: p, signedURL: null },
+                ),
+              );
+            }
             if (!stored.has(key)) return reply(404, { statusCode: "404", error: "not_found", message: "Object not found" });
             return reply(200, { signedURL: `/object/sign/${key}?token=test` });
           }
@@ -317,6 +348,7 @@ export async function startApi(): Promise<Api> {
               return reply(409, { statusCode: "409", error: "Duplicate", message: "The resource already exists" });
             }
             stored.set(rest, body.length);
+            storedBytes.set(rest, body);
             return reply(200, { Key: rest, Id: rest });
           }
           if (req.method === "DELETE") {
@@ -327,7 +359,7 @@ export async function startApi(): Promise<Api> {
             } catch {
               prefixes = [];
             }
-            const removed = prefixes.filter((p) => stored.delete(`${bucket}/${p}`)).map((name) => ({ name, bucket_id: bucket }));
+            const removed = prefixes.filter((p) => (storedBytes.delete(`${bucket}/${p}`), stored.delete(`${bucket}/${p}`))).map((name) => ({ name, bucket_id: bucket }));
             return reply(200, removed);
           }
           return reply(405, { error: `stand-in storage has no ${req.method}` });

@@ -281,7 +281,7 @@ export default async function FieldJobDetailPage({
   // mobile connection).
   const [photos, segResult, checklistResult, flagResult, orgAutoResult, homeMedia] =
     await Promise.all([
-      fetchJobPhotos(booking.id),
+      fetchJobPhotos(booking.id, tz),
       supabase
         .from("booking_assignees" as never)
         .select(

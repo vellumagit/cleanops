@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { TriangleAlert } from "lucide-react";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { setOrgContactDefaultAction } from "../actions";
+import { setOrgContactDefaultAction, toggleAutomationAction } from "../actions";
+import { CLIENT_FEATURES } from "../automation-pages";
+import { resolveAutomationEnabled } from "@/lib/automation-defaults";
+import { SubmitButton } from "@/components/submit-button";
 import { ClientAutomationMatrix, type MatrixClientRow } from "../client-matrix";
 import { AudiencePage, type AutomationOrg } from "../audience-page";
 
@@ -35,6 +38,39 @@ async function WhoReceives({ org, organizationId }: { org: AutomationOrg | null;
   ) as "email" | "sms" | "both" | "none";
 
   return (
+    <>
+    {/* Not a message: what a signed-in client can see. Works whether or not
+        automations are on, so it sits outside the switches above. */}
+    <section className="mt-10" aria-labelledby="clients-can-see">
+      <h2 id="clients-can-see" className="text-sm font-semibold">
+        What clients can see
+      </h2>
+      <p className="mt-1 text-xs text-muted-foreground">
+        In their own sign-in. Nothing here sends a message, and it works whether or not automations are on.
+      </p>
+      <ul className="mt-3 max-w-3xl space-y-2">
+        {CLIENT_FEATURES.map((f) => {
+          const on = resolveAutomationEnabled(org?.automation_settings ?? null, f.key);
+          return (
+            <li key={f.key} data-automation={f.key} className="rounded-lg border border-border bg-card p-4">
+              <div className="flex items-start justify-between gap-4">
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium">{f.title}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{f.description}</p>
+                </div>
+                <form action={toggleAutomationAction} className="shrink-0">
+                  <input type="hidden" name="key" value={f.key} />
+                  <input type="hidden" name="enabled" value={on ? "false" : "true"} />
+                  <SubmitButton variant={on ? "default" : "outline"} size="sm" pendingLabel={on ? "Disabling…" : "Enabling…"}>
+                    {on ? "Enabled" : "Disabled"}
+                  </SubmitButton>
+                </form>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
     <section className="mt-10" aria-labelledby="who-receives">
       <h2 id="who-receives" className="text-sm font-semibold">
         Who receives them
@@ -115,5 +151,6 @@ async function WhoReceives({ org, organizationId }: { org: AutomationOrg | null;
         <ClientAutomationMatrix rows={clientRows ?? []} smsEnabled={org?.sms_enabled === true} orgDefault={houseDefault} />
       </div>
     </section>
+    </>
   );
 }

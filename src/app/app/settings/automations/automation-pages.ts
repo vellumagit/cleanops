@@ -616,6 +616,22 @@ export const TEAM_FEATURES: AutomationDef[] = [
   },
 ];
 
+/**
+ * What clients can see in their portal. A feature switch like the two above:
+ * it sends nothing and doesn't answer to the automations master switch
+ * (fetchClientVisitPhotos reads its own setting only). Shown on Messages to
+ * clients, the page an owner opens to decide what clients get.
+ */
+export const CLIENT_FEATURES: AutomationDef[] = [
+  {
+    key: "client_job_photos",
+    title: "Clients can see job photos",
+    description:
+      "When on, a client who signs in sees every photo your team added to their own visits (before, after and other), each with the date and time it was added. Clients can look but not add or delete. When off, photos stay with your team.",
+    trigger: "Client portal",
+  },
+];
+
 export function automationPage(id: AutomationPageId): AutomationPage {
   const page = AUTOMATION_PAGES.find((p) => p.id === id);
   if (!page) throw new Error(`No automation page "${id}"`);

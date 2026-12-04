@@ -364,7 +364,7 @@ export default async function BookingDetailPage({
 
   // Photos are read-visible to any org member (RLS enforces that). Upload
   // + delete UI only shows for owner/admin/manager on the admin side.
-  const photos = await fetchJobPhotos(booking.id);
+  const photos = await fetchJobPhotos(booking.id, tz);
   const homeMedia = booking.client?.id
     ? await fetchClientMedia(booking.client.id, { bookingId: booking.id })
     : [];

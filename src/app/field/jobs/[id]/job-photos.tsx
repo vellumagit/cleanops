@@ -286,6 +286,7 @@ function PhotoGroup({
             src={p.signed_url}
             caption={p.caption}
             uploadedByName={p.uploaded_by_name}
+            addedLabel={p.added_label}
             canDelete={canManage}
             onDelete={() => onDelete(p.id)}
           />
@@ -315,23 +316,26 @@ function PhotoTile({
   src,
   caption,
   uploadedByName,
+  addedLabel,
   canDelete,
   onDelete,
 }: {
   src: string;
   caption: string | null;
   uploadedByName: string | null;
+  addedLabel: string;
   canDelete: boolean;
   onDelete: () => void;
 }) {
   return (
+    <div>
     <div className="group relative aspect-square overflow-hidden rounded-lg border border-border bg-muted">
       <a
         href={src}
         target="_blank"
         rel="noopener noreferrer"
         className="block h-full w-full"
-        title={caption ?? uploadedByName ?? undefined}
+        title={[caption, uploadedByName, addedLabel].filter(Boolean).join(" · ")}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
@@ -354,6 +358,12 @@ function PhotoTile({
           <Trash2 className="h-3.5 w-3.5" />
         </button>
       )}
+    </div>
+    {/* When it reached Sollos: the record of the day. Under the tile, not on
+        it, because a tile can be 78px wide and the time must not be cut. */}
+    <p className="mt-1 text-[10px] leading-tight text-muted-foreground" data-photo-added>
+      {addedLabel}
+    </p>
     </div>
   );
 }

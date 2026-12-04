@@ -81,6 +81,10 @@ export type AutomationKey =
   // automatically shows each cleaner their share of the hours (duration ÷
   // crew) in the field app — no per-booking checkbox needed. Default OFF.
   | "divide_crew_hours"
+  // What a client can see in their portal: the photos the crew added to
+  // their own visits (src/lib/job-photos.ts). A feature switch, not a
+  // message; off until the owner turns it on.
+  | "client_job_photos"
   | "product_changelog_email"
   // Website lead alerts (src/lib/lead-alerts.ts). Email is on unless turned
   // off and ignores the master switch; the text is opt-in like every SMS.
@@ -141,6 +145,7 @@ const VALID_AUTOMATION_KEYS = new Set<AutomationKey>([
   "booking_cancelled_sms",
   "feed_visible",
   "divide_crew_hours",
+  "client_job_photos",
   "product_changelog_email",
   "lead_alert_email",
   "lead_alert_sms",
