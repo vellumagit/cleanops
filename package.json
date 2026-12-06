@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "tsx scripts/dev.ts",
+    "dev:live": "next dev",
+    "dev:db": "tsx --tsconfig scripts/tsconfig.json scripts/dev-db.ts",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
@@ -13,7 +15,7 @@
     "test:load": "vitest run --config vitest.load.config.ts",
     "cron:check": "tsx scripts/validate-cron-schedules.ts",
     "seed": "tsx --tsconfig scripts/tsconfig.json --env-file=.env.local scripts/seed-demo-org.ts",
-    "wipe": "tsx --env-file=.env.local scripts/wipe.ts",
+    "wipe": "tsx --env-file=.env.dev scripts/wipe.ts",
     "db:push": "supabase db push --linked --include-all",
     "db:types": "supabase gen types typescript --linked --schema public > src/lib/supabase/types.ts",
     "screenshots": "tsx --env-file=.env.local scripts/screenshots.ts"

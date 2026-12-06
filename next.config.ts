@@ -1,6 +1,10 @@
 import path from "node:path";
 import type { NextConfig } from "next";
 import { withSentryConfig } from "@sentry/nextjs";
+import { assertPreviewIsNotProduction } from "./src/lib/production-guard";
+
+// A preview on the live database would be a click away from real clients.
+assertPreviewIsNotProduction(process.env);
 
 /**
  * Security headers + CSP for Sollos 3.

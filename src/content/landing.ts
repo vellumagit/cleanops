@@ -11,10 +11,16 @@
  * in the same commit.
  */
 
+/** A product screenshot; src/components/landing-page.tsx maps each to its image. */
+export type LandingShot = "scheduling" | "field-today" | "field-job" | "invoice" | "payroll";
+
+/** A bullet: plain, or with a bold opening phrase. */
+export type LandingPoint = string | { lead: string; text: string };
+
 export type LandingSection = {
   heading: string;
   body: string;
-  points: string[];
+  points: LandingPoint[];
   /** A help article slug (src/content/help) that explains this section in full. */
   guide?: string;
 };
@@ -31,6 +37,28 @@ export type LandingPageContent = {
   intro: string;
   sections: LandingSection[];
   faqs: Array<{ q: string; a: string }>;
+
+  // Optional extras, shown only on the pages that set them.
+  /** A screenshot under the hero. */
+  heroShot?: LandingShot;
+  /** Numbered steps, then a row of screenshots. */
+  flow?: {
+    heading: string;
+    intro: string;
+    steps: Array<{ title: string; body: string; guide?: string }>;
+    shots: Array<{ shot: LandingShot; caption: string }>;
+    outro: string;
+  };
+  /** The last column is Sollos. */
+  table?: {
+    heading: string;
+    columns: [string, string, string];
+    rows: Array<[string, string, string]>;
+  };
+  /** A line in the price card. */
+  priceNote?: string;
+  /** Replaces the closing call to action's text. */
+  closing?: string;
 };
 
 const PRICE_ANSWER =
@@ -123,77 +151,130 @@ export const LANDING_PAGES = [
     ],
   },
   {
+    // URL, title tag and the first FAQ are what Google already ranks (Nov 2026):
+    // leave all three alone.
     slug: "cleaning-scheduling-software",
     metaTitle: "Cleaning Scheduling Software for Recurring Jobs",
     metaDescription:
-      "Schedule recurring cleans, staggered crew arrivals, checklists and last-minute coverage. Cleaners get their jobs on their phones. Free 14-day trial.",
+      "Scheduling software for cleaning businesses. Book a recurring clean once and Sollos handles reminders, crews, checklists, invoices and payroll. Try it free.",
     navLabel: "Cleaning scheduling software",
     kicker: "Cleaning scheduling software",
-    h1: "Cleaning scheduling software built around recurring work",
+    h1: "Cleaning scheduling software that runs the rest of your business",
     intro:
-      "A cleaning schedule isn't a calendar of one-off appointments. It's standing weekly and biweekly visits, skips and reschedules, crews that don't all arrive at once, and a cleaner calling in sick at 7 a.m. Sollos 3 schedules the way cleaning companies actually work.",
+      "Set a client's recurring clean once. Sollos creates the visits ahead, reminds the client, puts the right checklist in your cleaner's hands, then turns the finished visit into an invoice and the clocked hours into payroll. Most scheduling software stops when the job is on the calendar. In Sollos, the schedule is where everything else starts.",
+    heroShot: "scheduling",
     sections: [
       {
-        heading: "Recurring visits that keep themselves",
-        body: "Set a client's pattern once. Sollos generates the visits ahead of time and keeps generating them.",
+        heading: "Book it once, and it keeps going",
+        body: "Recurring work is the whole business, so recurring scheduling has to be solid.",
         points: [
-          "Edit just one visit, or this visit and every one after it",
-          "A skipped week is a skip, and the series carries on",
-          "When a visit moves, Sollos asks whether to notify the client, then sends it by email or text",
-          "Completed visits nobody has invoiced are flagged on each recurring series",
+          { lead: "Set the pattern once:", text: "weekly, every two, three or four weeks, monthly, or the weekdays you pick. Sollos creates the visits ahead and keeps creating them." },
+          { lead: "Change one visit, or every visit from that date forward.", text: "Moving next Tuesday doesn't break the rest of the series." },
+          { lead: "Skips stay skips.", text: "Skip one visit and the series carries on. Clients can also skip from their own portal: far enough ahead it simply happens and you're told; close in, it comes to you to approve or decline." },
+          { lead: "Clients hear about changes.", text: "When you change a visit's time, Sollos asks whether to notify the client, then sends the notice by text or email." },
+          { lead: "No forgotten invoices.", text: "Finished visits nobody has invoiced are counted on each recurring series." },
+        ],
+        guide: "recurring-series",
+      },
+      {
+        heading: "See the week, or just today",
+        body: "Plan the week on a desk, then run the day from a phone.",
+        points: [
+          { lead: "On a desktop:", text: "a dispatch board with one row per cleaner. Drag visits between people and days. Jobs nobody is on sit in their own tray, and a strip totals the revenue scheduled, earned and remaining." },
+          { lead: "On a phone:", text: "today as a single timeline. Tap an empty time to book into it." },
+          { lead: "Availability built in:", text: "each cleaner's working hours and days off show on the schedule, along with statutory holidays for your province or state." },
+          { lead: "No double-booking by accident:", text: "the booking form lists what's already booked that day. Put a cleaner on two one-time jobs at once and Sollos stops you and names the clash." },
+        ],
+        guide: "scheduling-board",
+      },
+      {
+        heading: "Crews with their own start times",
+        body: "Big homes and commercial sites rarely start everyone at once.",
+        points: [
+          { lead: "Assign several cleaners to one job.", text: "On a one-time booking, give each their own arrival time and hours: 9:00, 11:00 and 1:00, for six, six and five hours." },
+          { lead: "Each cleaner's own time stands out on their phone,", text: "and each clocks their own hours. Pay follows each person's clocked time." },
+          { lead: "Cleaners confirm their shifts,", text: "with the date spelled out so nobody accepts the wrong day. Sollos can chase unconfirmed shifts the day before and again two hours before start, then tell the office." },
         ],
         guide: "bookings",
       },
       {
-        heading: "See the whole week, or just today",
-        body: "On a desk, a dispatch board per cleaner with drag-to-reschedule. On a phone, today as one timeline: tap any empty half-hour and the booking form opens at that time.",
+        heading: "When someone calls in sick",
+        body: "Tap Offer shift on the booking. Sollos texts a claim link to the subcontractors and on-call cleaners you pick, all at once.",
         points: [
-          "Cleaners' working hours and days off shown right on the schedule",
-          "Statutory holidays labelled for your province or state",
-          "The booking form names the weekday you picked and lists what's already booked that day",
+          "The first person to claim it gets the job, and shows up on the booking",
+          "Subcontractors are paid their usual rate",
+          "On-call cleaners get the flat amount you set on the offer",
         ],
-        guide: "getting-around",
-      },
-      {
-        heading: "Crews, not just cleaners",
-        body: "Put several people on one job and give each their own arrival time and time on site: 9:00 for six hours, 11:00 for six, 1:00 for five. Each cleaner's phone shows their own time, and each clocks their own hours.",
-        points: [
-          "Cleaners confirm each shift, with the date spelled out so nobody accepts the wrong day",
-          "Unconfirmed shifts are chased the day before and two hours out, then flagged to the office",
-          "Pay comes from each person's own clocked hours",
-        ],
-        guide: "timesheets-and-payroll",
-      },
-      {
-        heading: "Last-minute coverage in one tap",
-        body: "When someone calls in sick, Offer shift texts a claim link to your own subcontractors and your on-call pool at once. The first to tap gets the job, and they show up on the booking.",
-        points: [
-          "Your subcontractors are paid their usual rate",
-          "On-call cleaners are paid the flat amount on the offer",
-        ],
-        guide: "automations",
-      },
-      {
-        heading: "Every visit done the same way",
-        body: "Checklists attach themselves, so the right list is on the job before the cleaner arrives.",
-        points: [
-          "Attach by service, for every booking of that service, or by client, for one home's quirks",
-          "Before, during and after phases, with required items that stand out",
-          "A client's note for a single visit lands on the cleaner's job screen",
-        ],
-        guide: "checklists",
-      },
-      {
-        heading: "Reminders that go out on their own",
-        body: "Turn on the messages you want and Sollos sends them on schedule.",
-        points: [
-          "Booking confirmations, reschedule notices and a reminder the day before",
-          "Each client chooses email, text, both or nothing",
-          "Texts only go to clients who opted in, and STOP always works",
-        ],
-        guide: "automations",
+        guide: "shift-offers",
       },
     ],
+    flow: {
+      heading: "What the schedule does after you book",
+      intro:
+        "Every booking carries the client, the address, the notes, the checklist, the crew and the times. That's why everything after it can happen on its own, with the automations you switch on.",
+      steps: [
+        {
+          title: "Before the visit: the client is reminded.",
+          body: "Booking confirmations, reschedule notices and a reminder the day before. Set text, email, both or neither for each client. Texts only go to clients who opted in, and replying STOP always unsubscribes them.",
+          guide: "automations",
+        },
+        {
+          title: "On the way: the cleaner knows exactly where and what.",
+          body: "The field app's Today screen shows each job, its time and its address. The job screen adds Open in Maps, how to get in, and the note for this visit (\"skip the office this week\").",
+          guide: "field-app",
+        },
+        {
+          title: "On site: every clean is done the same way.",
+          body: "The right checklist attaches itself, by service or by client for one home's needs, in before, during and after phases with must-do items marked. Cleaners add before-and-after photos and clock in and out, with their location recorded when the phone allows it.",
+          guide: "checklists",
+        },
+        {
+          title: "Done: the invoice drafts itself.",
+          body: "When a priced job is marked done, Sollos can draft the invoice with your tax label and rate (GST, HST or sales tax), or leave it for the client's weekly or monthly bill. An hours check on the invoice compares booked time with clocked time.",
+          guide: "invoicing",
+        },
+        {
+          title: "Paid: by card from a link.",
+          body: "Clients pay through Stripe or Square from the invoice email or their client portal, where they also see invoices and ask for visits.",
+          guide: "getting-paid",
+        },
+        {
+          title: "Payday: payroll is already added up.",
+          body: "Hours come straight from clock-ins at each person's rate, including per-person hours on crew jobs. Pay weekly, every two weeks, twice a month or monthly. Employees and subcontractors stay separate, and a shift nobody clocked out of is held for your review.",
+          guide: "timesheets-and-payroll",
+        },
+        {
+          title: "After: the review request goes out.",
+          body: "Clients are emailed for a review after a completed visit, at a pace you set. Ratings are credited to the cleaner, and a low one can be emailed to you in full, so you hear about a problem before the client cancels.",
+          guide: "reviews",
+        },
+      ],
+      shots: [
+        { shot: "field-today", caption: "The cleaner's day" },
+        { shot: "field-job", caption: "The job, on site" },
+        { shot: "invoice", caption: "The invoice, ready to send" },
+        { shot: "payroll", caption: "Payroll, already added up" },
+      ],
+      outro:
+        "The schedule also goes to Google Calendar. Sollos adds, moves and removes the events as bookings change; edits made in Google don't change the booking.",
+    },
+    table: {
+      heading: "The difference, task by task",
+      columns: ["Task", "Without one connected schedule", "With Sollos"],
+      rows: [
+        ["Reminding clients", "Texting each one the night before", "Sent automatically, by text or email, as set for each client"],
+        ["Confirming cleaners", "Chasing replies in a group chat", "Shift confirmation, automatic reminders, and a flag to the office"],
+        ["Covering a sick call", "Group text, then waiting", "Offer shift: the first to claim it gets the job"],
+        ["Making sure the job is done right", "Paper lists or memory", "Checklist attached automatically, with photos"],
+        ["Invoicing", "Rebuilding the month from your calendar", "Drafted when the job is marked done, with an hours check"],
+        ["Payroll", "Adding up timesheets by hand", "Clocked hours times each person's rate, by pay period"],
+        ["Getting reviews", "Remembering to ask", "Requested by email after the visit"],
+      ],
+    },
+    priceNote:
+      "Every feature on this page is on every plan; texts included each month vary by plan. Owners, admins and managers don't count toward your cleaner limit.",
+    closing:
+      "Set up your services, add a few clients and book next week. Then watch the reminders, checklists, invoices and payroll follow. 14 days free, no card required.",
     faqs: [
       {
         q: "Can I schedule recurring cleaning appointments?",
@@ -201,19 +282,27 @@ export const LANDING_PAGES = [
       },
       {
         q: "What happens when a client skips a week?",
-        a: "Mark that visit as a skip and the series carries on. Clients can also skip from their own portal: far enough ahead it simply happens and you're told; close in, it comes to you as a request to approve or decline.",
+        a: "Skip that visit and the series carries on. Clients can also skip from their own portal: far enough ahead it simply happens and you're told; close in, it comes to you as a request to approve or decline.",
       },
       {
         q: "Can cleaners see their schedule on their phone?",
-        a: "Yes. Each cleaner sees their own jobs, arrival times, addresses and checklists in the field app, which runs in the phone's browser with nothing to install.",
-      },
-      {
-        q: "Does it sync with Google Calendar?",
-        a: "Yes. Google Calendar sync is included on every plan.",
+        a: "Yes. The field app runs in the phone's browser with nothing to install. Each cleaner sees their own jobs, arrival times, addresses and checklists.",
       },
       {
         q: "How do I cover a job when a cleaner calls in sick?",
-        a: "Use Offer shift on the booking. It texts a claim link to your subcontractors and your on-call pool at the same time, and the first person to tap it is put on the job.",
+        a: "Use Offer shift on the booking. It texts a claim link to the subcontractors and on-call cleaners you pick, all at once, and the first person to claim it gets the job.",
+      },
+      {
+        q: "Does the schedule create invoices automatically?",
+        a: "Yes. Turn on automatic drafts and Sollos drafts the invoice, with your tax rate, when a priced job is marked done. Clients on a weekly, two-week or monthly billing cycle get one invoice for the period instead. An hours check compares booked time with clocked time.",
+      },
+      {
+        q: "How does payroll work with the schedule?",
+        a: "Cleaners clock in and out on site. Sollos takes those hours at each person's rate and totals them by pay period, keeping employees and subcontractors separate. Sollos prepares payroll; it never moves money on its own.",
+      },
+      {
+        q: "Does it sync with Google Calendar?",
+        a: "Yes, on every plan. Your Sollos jobs show up in Google Calendar beside your own events. Sync goes one way, from Sollos to Google, so reschedule in Sollos and the calendar follows.",
       },
       { q: "How much does it cost?", a: PRICE_ANSWER },
     ],

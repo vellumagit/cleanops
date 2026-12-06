@@ -1,18 +1,49 @@
 import type { Metadata } from "next";
+import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
 import { ArrowRight, BookOpen, CheckCircle2, Globe2 } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { ComparisonTable } from "@/components/comparison-table";
 import { JsonLd } from "@/components/json-ld";
 import { MarketingFooter, MarketingHeader } from "@/components/marketing-chrome";
 import { getHelpArticle } from "@/content/help";
-import { LANDING_PAGES, type LandingPageContent } from "@/content/landing";
+import { LANDING_PAGES, type LandingPageContent, type LandingShot } from "@/content/landing";
 import { COMPARE_PAGES } from "@/content/compare";
 import {
   breadcrumbJsonLd,
   faqPageJsonLd,
   softwareApplicationJsonLd,
 } from "@/lib/seo";
+// The homepage's screens: a seeded demo company, never production.
+import fieldJobShot from "@/assets/landing/field-job.webp";
+import fieldTodayShot from "@/assets/landing/field-today.webp";
+import invoiceShot from "@/assets/landing/invoice.webp";
+import payrollShot from "@/assets/landing/payroll.webp";
+import schedulingShot from "@/assets/landing/scheduling.webp";
+
+const SHOTS: Record<LandingShot, { src: StaticImageData; alt: string }> = {
+  scheduling: {
+    src: schedulingShot,
+    alt: "The scheduling board for one week: a row per cleaner, a card per booking with time, length and status, and a revenue strip showing scheduled, earned and remaining.",
+  },
+  "field-today": {
+    src: fieldTodayShot,
+    alt: "The cleaner's Today screen: one job in progress, on the clock, with an I'm done button.",
+  },
+  "field-job": {
+    src: fieldJobShot,
+    alt: "A job on the cleaner's phone: time on the clock, I'm done, the address with Open in Maps, and the client's phone number.",
+  },
+  invoice: {
+    src: invoiceShot,
+    alt: "An invoice: total, paid, balance and due date, send-again and public-link buttons, line items with GST, and an hours check comparing booked and clocked time.",
+  },
+  payroll: {
+    src: payrollShot,
+    alt: "The payroll page: the next pay period with unpaid hours, wages waiting and people, a flagged shift to review, and totals for employees and contractors.",
+  },
+};
 
 /**
  * The template behind every landing page (src/content/landing.ts). Each page
@@ -71,6 +102,18 @@ export function LandingPage({ page }: { page: LandingPageContent }) {
         </p>
       </section>
 
+      {page.heroShot && (
+        <section className="relative z-10 mx-auto w-full max-w-5xl px-6 pb-16">
+          <Image
+            src={SHOTS[page.heroShot].src}
+            alt={SHOTS[page.heroShot].alt}
+            sizes="(min-width: 1024px) 976px, 92vw"
+            placeholder="blur"
+            className="h-auto w-full rounded-xl border border-border shadow-lg"
+          />
+        </section>
+      )}
+
       {/* What it does */}
       <section className="relative z-10 mx-auto w-full max-w-5xl space-y-5 px-6 pb-16">
         {page.sections.map((s) => {
@@ -99,9 +142,18 @@ export function LandingPage({ page }: { page: LandingPageContent }) {
               </div>
               <ul className="space-y-3">
                 {s.points.map((point) => (
-                  <li key={point} className="flex items-start gap-2.5 text-sm leading-6">
+                  <li
+                    key={typeof point === "string" ? point : point.lead}
+                    className="flex items-start gap-2.5 text-sm leading-6"
+                  >
                     <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
-                    <span>{point}</span>
+                    {typeof point === "string" ? (
+                      <span>{point}</span>
+                    ) : (
+                      <span>
+                        <strong className="font-semibold">{point.lead}</strong> {point.text}
+                      </span>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -109,6 +161,22 @@ export function LandingPage({ page }: { page: LandingPageContent }) {
           );
         })}
       </section>
+
+      {page.flow && <Flow flow={page.flow} />}
+
+      {page.table && (
+        <section className="relative z-10 mx-auto w-full max-w-5xl px-6 pb-16">
+          <div className="rounded-xl border border-border bg-white/80 p-6 shadow-sm backdrop-blur-sm sm:p-8">
+            <h2 className="text-xl font-bold tracking-tight sm:text-2xl">{page.table.heading}</h2>
+            <ComparisonTable
+              className="mt-6"
+              highlight={1}
+              columns={page.table.columns}
+              rows={page.table.rows.map(([label, ...cells]) => ({ label, cells }))}
+            />
+          </div>
+        </section>
+      )}
 
       {/* Canada & US, and price */}
       <section className="relative z-10 mx-auto grid w-full max-w-5xl gap-5 px-6 pb-16 md:grid-cols-2">
@@ -132,6 +200,9 @@ export function LandingPage({ page }: { page: LandingPageContent }) {
             Starter covers up to 3 cleaners, Team is $119 for up to 10, and Growth is $189 for up to 25.
             Month to month, cancel anytime.
           </p>
+          {page.priceNote && (
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">{page.priceNote}</p>
+          )}
           <Link
             href="/pricing"
             className="mt-3 inline-flex items-center gap-1 text-sm font-medium underline-offset-4 hover:underline"
@@ -167,8 +238,8 @@ export function LandingPage({ page }: { page: LandingPageContent }) {
           Try it with your own jobs
         </h2>
         <p className="mx-auto mt-3 max-w-md text-sm text-muted-foreground">
-          Set up your services, add a few clients, and book next week. 14 days
-          free, no card required.
+          {page.closing ??
+            "Set up your services, add a few clients, and book next week. 14 days free, no card required."}
         </p>
         <CtaButtons className="mt-6" />
       </section>
@@ -205,6 +276,62 @@ export function LandingPage({ page }: { page: LandingPageContent }) {
 
       <MarketingFooter />
     </main>
+  );
+}
+
+function Flow({ flow }: { flow: NonNullable<LandingPageContent["flow"]> }) {
+  return (
+    <section className="relative z-10 mx-auto w-full max-w-5xl px-6 pb-16">
+      <div className="rounded-xl border border-border bg-white/80 p-6 shadow-sm backdrop-blur-sm sm:p-8">
+        <h2 className="text-xl font-bold tracking-tight sm:text-2xl">{flow.heading}</h2>
+        <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">{flow.intro}</p>
+        <ol className="mt-6 grid gap-x-10 gap-y-6 md:grid-cols-2">
+          {flow.steps.map((s, i) => {
+            const guide = s.guide ? getHelpArticle(s.guide) : undefined;
+            return (
+              <li key={s.title} className="flex items-start gap-3 text-sm leading-6">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-foreground text-xs font-semibold text-background">
+                  {i + 1}
+                </span>
+                <div>
+                  <h3 className="font-semibold">{s.title}</h3>
+                  <p className="mt-1 text-muted-foreground">{s.body}</p>
+                  {guide && (
+                    <Link
+                      href={`/help/${guide.slug}`}
+                      className="mt-1 inline-flex items-center gap-1.5 font-medium underline-offset-4 hover:underline"
+                    >
+                      <BookOpen className="h-3.5 w-3.5" />
+                      {guide.title}
+                    </Link>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+        <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {flow.shots.map(({ shot, caption }) => (
+            <li key={shot}>
+              <figure>
+                {/* One height for phone and desktop screens, each shown from its top; payroll skips its sidebar. */}
+                <div className="h-64 overflow-hidden rounded-lg border border-border bg-white shadow-sm">
+                  <Image
+                    src={SHOTS[shot].src}
+                    alt={SHOTS[shot].alt}
+                    sizes="(min-width: 640px) 440px, 92vw"
+                    placeholder="blur"
+                    className={cn("h-full w-full object-cover object-left-top", shot === "payroll" && "object-[26%_top]")}
+                  />
+                </div>
+                <figcaption className="mt-2 text-xs text-muted-foreground">{caption}</figcaption>
+              </figure>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-6 text-sm leading-6 text-muted-foreground">{flow.outro}</p>
+      </div>
+    </section>
   );
 }
 

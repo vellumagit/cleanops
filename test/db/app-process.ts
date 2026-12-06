@@ -45,7 +45,7 @@ export function blankedSecrets(): Record<string, string> {
  * finding one, rewrites AGENTS.md in the working tree; and the app has no
  * business inheriting an agent session's own settings either way.
  */
-const AGENT_SHELL = /^(AI_AGENT|CLAUDE|CLAUDECODE|CURSOR_|CODEX_|COPILOT_|GEMINI_CLI|OPENCODE_CLIENT|REPL_ID|ANTIGRAVITY_AGENT|AUGMENT_AGENT)/;
+export const AGENT_SHELL = /^(AI_AGENT|CLAUDE|CLAUDECODE|CURSOR_|CODEX_|COPILOT_|GEMINI_CLI|OPENCODE_CLIENT|REPL_ID|ANTIGRAVITY_AGENT|AUGMENT_AGENT)/;
 
 /** The environment the app runs with: the test API, and nothing real. */
 export function appEnv(api: Api): NodeJS.ProcessEnv {

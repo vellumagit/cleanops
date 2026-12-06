@@ -413,6 +413,22 @@ async function main() {
     return ids;
   }
 
+  /**
+   * This crew, with anyone already booked then swapped for someone free.
+   * The series above start a set number of days before today, so the weekday
+   * they fall on moves with the day the seed is run, and on some days it meets
+   * the template: Aisha on a Saturday run, Emily on a Tuesday one.
+   */
+  function crewFree(first: string[], start: Date, mins: number): string[] {
+    const out: string[] = [];
+    for (const name of first) {
+      const pick = [name, ...cleaners].find((n) => !out.includes(P(n)) && (n === name || !first.includes(n)) && !isBusy(P(n), start, mins));
+      if (pick) out.push(P(pick));
+      else console.log(`  (nobody free for ${name} at ${start.toISOString()})`);
+    }
+    return out;
+  }
+
   /** A finished job's shifts: each crew member clocks in near the start and out near her share's end. */
   function shiftRows(bookingId: string, b: BookingSeed): Row[] {
     const opts = b.shift ?? {};
@@ -604,7 +620,7 @@ async function main() {
     for (const [client, time, mins, s, price, crewFirst, divide, notes] of template[dow(d)] ?? []) {
       const manual = d === lastTuesday && client === "varma" && s === "deep";
       queue({
-        client, when: at(d, time), minutes: mins, svc: s, price: money(price), crew: crewFirst.map(P), divide: divide ?? false,
+        client, when: at(d, time), minutes: mins, svc: s, price: money(price), crew: crewFree(crewFirst, at(d, time), mins), divide: divide ?? false,
         notes: notes ?? undefined, shift: manual ? { manualBy: dana } : { jitter: ((d * 7 + mins) % 9) - 4 },
       });
     }

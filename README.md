@@ -29,10 +29,11 @@ pnpm install
 ### 3. Environment variables
 
 ```bash
-cp .env.local.example .env.local
+cp .env.dev.example .env.dev
 ```
 
-Fill in `.env.local` with the values from your Supabase project (Settings → API).
+Fill in `.env.dev` with the dev Supabase project's values: see
+[docs/dev-environment.md](docs/dev-environment.md). `.env.local` is production.
 
 ### 4. Run the dev server
 
@@ -80,7 +81,9 @@ cleanops/
 
 | Command | What it does |
 |---|---|
-| `pnpm dev` | Run the Next.js dev server with Turbopack |
+| `pnpm dev` | Run the Next.js dev server on the dev Supabase project |
+| `pnpm dev:live` | Run it on **production** (`.env.local`) |
+| `pnpm dev:db` | Set up, migrate, seed or reset the dev project ([docs/dev-environment.md](docs/dev-environment.md)) |
 | `pnpm build` | Production build |
 | `pnpm start` | Run the production build |
 | `pnpm lint` | Lint with ESLint |

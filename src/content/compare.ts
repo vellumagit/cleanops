@@ -9,8 +9,10 @@
  *    says so in "better if" and in the table. A comparison page that oversells
  *    loses the reader at the trial and loses trust before that.
  *
- * 2. Every competitor claim is what the competitor's own pricing page says,
- *    on the date in `checkedOn`. Their prices change often: re-check each
+ * 2. Every competitor claim is what the competitor's own website says, on the
+ *    date in `checkedOn`, read in a browser: the price grid changes with the
+ *    team-size menu, and fetched text flattens it. Never add up a price they
+ *    don't list. Their prices change often: re-check each
  *    quarter, and update `checkedOn` in the same commit. A stale competitor
  *    price is the fastest way to lose a reader on a comparison page.
  */
@@ -70,18 +72,18 @@ export const COMPARE_PAGES = [
       rows: [
         { team: "Up to 3 cleaners", cells: ["$59/mo", "$199/mo (5-user plan)", "$299/mo (5-user plan)"] },
         { team: "Up to 10 cleaners", cells: ["$119/mo", "$299/mo (10-user plan)", "$399/mo (10-user plan)"] },
-        { team: "Up to 25 cleaners", cells: ["$189/mo", "$689/mo*", "$789/mo*"] },
+        { team: "Up to 25 cleaners", cells: ["$189/mo", "By quote*", "By quote*"] },
       ],
       notes: [
-        "*Jobber's 15-user plan plus 10 extra users at $29/mo each.",
+        "*For teams of 16 or more, Jobber shows no price and asks you to contact sales. Its 15-user plans are $399/mo (Connect) and $499/mo (Grow).",
         "Jobber counts every user, office staff included, so a team with an office manager can need the next size up. Sollos counts cleaners only: owners, admins, managers and your on-call bench are free.",
-        "To be fair to Jobber, committing lowers its price: Connect for 5 users is $169/mo on a one-year commitment, or $149/mo paid a year up front. Jobber also runs introductory discounts for new customers from time to time. Sollos is month to month; ask us for annual pricing and you pay for 10 months and get 12.",
+        "To be fair to Jobber, committing for a year lowers its price: Connect for 5 users is $149/mo after the first year's discount, paid a year up front. On the day we checked, it was also offering new customers up to 50% off at first, until November 30. Sollos is month to month; ask us for annual pricing and you pay for 10 months and get 12.",
       ],
     },
     whySwitch: [
       {
         heading: "You're paying for other trades",
-        body: "Jobber is built to cover every home service, from plumbing to lawn care. A cleaning company needs recurring visits that run themselves, crews with their own arrival times, and the right checklist on every visit to every home.",
+        body: "Jobber is built to cover every home service, from plumbing to lawn care. A cleaning company needs recurring visits that run themselves, crews who know when to arrive, and the right checklist on every visit to every home.",
       },
       {
         heading: "The basics sit on higher tiers",
@@ -95,13 +97,13 @@ export const COMPARE_PAGES = [
     everyPlan: [
       "Recurring cleans that schedule themselves. Skip a week or change one visit without breaking the series",
       "A dispatch board with a row per cleaner, drag-to-reschedule, and unassigned visits called out",
-      "Crews, not just cleaners: several people on one job, each with their own arrival time, or the hours divided evenly",
-      "Room-by-room checklists with required items, plus before-and-after photos from the cleaner's phone",
-      "Clock-in and clock-out with location recorded, feeding timesheets at each person's own rate",
+      "Crews, not just cleaners: several people on one job, with the hours divided evenly if you want, or each with their own arrival time on a one-time booking",
+      "Room-by-room checklists with must-do items marked, plus before-and-after photos from the cleaner's phone",
+      "Clock-in and clock-out with location recorded when the phone allows it, feeding timesheets at each person's own rate",
       "Payroll on your schedule (weekly, every two weeks, twice a month or monthly), with subcontractor statements kept separate",
       "Offer shift: text an open shift to your subcontractors and on-call bench, and the first to tap the link gets it",
       "Invoices drafted from each visit, sent on the rhythm you choose, and paid by card through Stripe or Square",
-      "Booking confirmations, a reminder the day before and review requests, by email or text",
+      "Booking confirmations and day-before reminders by email or text, and review requests by email",
       "A client portal where clients see their visits, request bookings, and view and pay invoices",
       "Team chat and Google Calendar sync",
       "Billing in CAD or USD with your own tax label and rate (GST, HST or sales tax)",
@@ -123,11 +125,11 @@ export const COMPARE_PAGES = [
       { feature: "Recurring visits", sollos: "Every plan", them: "Yes" },
       { feature: "Automatic client reminders", sollos: "Every plan", them: "Connect and up" },
       { feature: "Checklists", sollos: "Every plan, room by room", them: "Connect and up" },
-      { feature: "Before-and-after photos", sollos: "Every plan", them: "Yes; unlimited storage on Plus" },
-      { feature: "Clock-in and timesheets", sollos: "Every plan, location recorded", them: "Connect and up; automatic on Grow" },
+      { feature: "Job photos", sollos: "Every plan, sorted before and after", them: "Yes; unlimited storage on Plus" },
+      { feature: "Clock-in and timesheets", sollos: "Every plan, location recorded when the phone allows it", them: "Connect and up; automatic on Grow" },
       { feature: "Payroll", sollos: "Every plan: employee payroll and subcontractor statements", them: "Not built in; timesheets sync to Gusto" },
       { feature: "Text open shifts to subcontractors", sollos: "Every plan", them: "Not listed" },
-      { feature: "Review requests", sollos: "Every plan", them: "Reviews add-on" },
+      { feature: "Review requests", sollos: "Every plan, by email", them: "Reviews add-on" },
       { feature: "Quotes and estimates", sollos: "Yes", them: "Yes" },
       { feature: "Invoicing and card payments", sollos: "Yes, through Stripe or Square", them: "Yes" },
       { feature: "Client portal", sollos: "Yes", them: "Yes (client hub)" },
@@ -160,7 +162,7 @@ export const COMPARE_PAGES = [
       },
       {
         q: "Does Sollos have two-way texting like Jobber?",
-        a: "Not yet. Sollos sends booking confirmations, reminders, review requests and open-shift texts, and when a client replies, the message lands in your Text replies inbox and your email so you can answer from your phone. Your team also has in-app chat. On Jobber, two-way texting starts on the Grow plan.",
+        a: "Not yet. Sollos texts booking confirmations, reminders and open shifts, and when a client replies, the message lands in your Text replies inbox and your email so you can answer from your phone. Your team also has in-app chat. On Jobber, two-way texting starts on the Grow plan.",
       },
       {
         q: "Does Sollos sync with QuickBooks?",
@@ -184,7 +186,7 @@ export const COMPARE_PAGES = [
       },
     ],
     disclaimer:
-      "Jobber is a trademark of its owner. Sollos isn't affiliated with or endorsed by Jobber. Comparisons are based on information Jobber publishes on its pricing page, as of the date above.",
+      "Jobber is a trademark of its owner. Sollos isn't affiliated with or endorsed by Jobber. Comparisons are based on information Jobber publishes on its website, as of the date above.",
   },
 ] as const satisfies ReadonlyArray<ComparePageContent>;
 

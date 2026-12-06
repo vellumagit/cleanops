@@ -16,7 +16,9 @@
  * Run order matters: children before parents so foreign keys don't block us.
  *
  * Safety:
- *   - Never runs in production unless --allow-prod is passed.
+ *   - Reads .env.dev, and never runs on the live database unless --allow-prod
+ *     is passed. (Until 2026-12-01 it asked NODE_ENV, which is unset on a
+ *     laptop, while reading .env.local, which is production.)
  *   - Uses the service-role client so RLS is bypassed cleanly.
  */
 
@@ -24,6 +26,7 @@ import { createClient } from "@supabase/supabase-js";
 import { createInterface } from "node:readline/promises";
 import { stdin, stdout } from "node:process";
 import type { Database } from "../src/lib/supabase/types";
+import { productionProblems } from "../src/lib/production-guard";
 
 const args = new Set(process.argv.slice(2));
 const FORCE = args.has("--force");
@@ -39,7 +42,10 @@ if (!SUPABASE_URL || !SERVICE_ROLE_KEY) {
   process.exit(1);
 }
 
-if (process.env.NODE_ENV === "production" && !ALLOW_PROD) {
+if (
+  !ALLOW_PROD &&
+  (process.env.NODE_ENV === "production" || productionProblems(process.env).length > 0)
+) {
   console.error(
     "❌ Refusing to run in production. Use --allow-prod if you really mean it.",
   );
