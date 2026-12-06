@@ -470,6 +470,67 @@ describe.skipIf(!hasPostgrest)("Google Calendar for the company (Settings)", { t
     expect(await active(other.org, "google_calendar"), "another company's stays on").toHaveLength(1);
   });
 
+  /**
+   * Brian, 2026-12-05, Velluma: Disconnect asked Google to delete every
+   * upcoming event in one go. Google answered some with 403
+   * "rateLimitExceeded", which was not retried, and 33 events stayed on the
+   * calendar with the connection already switched off.
+   */
+  it("Disconnect with many visits: a few deletes at a time, and one Google calls too fast is tried again", async () => {
+    const c = await company();
+    const token = uniq("tok-busy");
+    await connected(c.org, "google_calendar", token, { email: "office@example.com" });
+    const jobs: string[] = [];
+    for (let i = 0; i < 12; i++) {
+      const start = at(2 + i);
+      const b = await job(c, start);
+      const ev = google.put(token, { summary: "Standard clean", description: `Managed by Sollos — /app/bookings/${b}`, start: { dateTime: start }, end: { dateTime: plus(start, 120) } });
+      await api.sql("update public.bookings set google_calendar_event_id = $2 where id = $1", [b, ev.id]);
+      jobs.push(b);
+    }
+
+    // Google as it behaves: more than five deletes at once is too fast, and
+    // every third delete is refused the first time it is asked.
+    const fakeFetch = globalThis.fetch;
+    let inFlight = 0;
+    let most = 0;
+    let deletes = 0;
+    const refusedOnce = new Set<string>();
+    const tooFast = () =>
+      new Response(JSON.stringify({ error: { code: 403, errors: [{ domain: "usageLimits", reason: "rateLimitExceeded" }] } }), {
+        status: 403,
+        headers: { "content-type": "application/json" },
+      });
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input instanceof Request ? input.url : input);
+      if ((init?.method ?? "GET").toUpperCase() !== "DELETE" || !url.includes("/calendar/v3/")) return fakeFetch(input, init);
+      inFlight++;
+      most = Math.max(most, inFlight);
+      try {
+        await new Promise((r) => setTimeout(r, 5));
+        if (inFlight > 5) return tooFast();
+        if (!refusedOnce.has(url) && ++deletes % 3 === 0) {
+          refusedOnce.add(url);
+          return tooFast();
+        }
+        return await fakeFetch(input, init);
+      } finally {
+        inFlight--;
+      }
+    }) as typeof fetch;
+    try {
+      await as(c.owner, () => gcalSettings.disconnectGoogleCalendarAction());
+    } finally {
+      globalThis.fetch = fakeFetch;
+    }
+
+    expect(most, "never more than five at once").toBeLessThanOrEqual(5);
+    expect(refusedOnce.size, "some were refused once").toBeGreaterThan(0);
+    expect(sollosEvents(token), "every event is off the calendar").toEqual([]);
+    for (const b of jobs) expect(await eventIdOf(b)).toBeNull();
+    expect((await connections(c.org, "google_calendar")).map((r) => r.status)).toEqual(["disconnected"]);
+  });
+
   it("the company's Disconnect leaves each cleaner's own calendar connected", async () => {
     const c = await company();
     await connected(c.org, "google_calendar", uniq("tok-office"));

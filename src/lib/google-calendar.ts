@@ -383,9 +383,22 @@ const GCAL_RETRY_5XX = new Set([500, 502, 503, 504]);
  *     A POST create is NOT retried on these — a 5xx-after-success would create
  *     a duplicate event; a failed create instead self-heals via the backfill,
  *     which only fills bookings whose event id is still null.
+ *   - 403 "rateLimitExceeded" / "userRateLimitExceeded": Google Calendar's
+ *     usual way of saying "too fast" is a 403, not a 429. Treated as the 429
+ *     it is. Left unretried it stranded 33 of Velluma's events on the
+ *     calendar when it was disconnected (2026-12-05). Any other 403 (no
+ *     permission) is returned as it is.
  * 401 is never retried here — the caller passes an already-refreshed token, so
  * a re-send with the same token wouldn't help.
  */
+async function isRateLimit403(res: Response): Promise<boolean> {
+  try {
+    return /rateLimitExceeded/i.test(await res.clone().text());
+  } catch {
+    return false;
+  }
+}
+
 async function gcalFetch(
   accessToken: string,
   path: string,
@@ -410,6 +423,7 @@ async function gcalFetch(
       const res = await fetch(url, init);
       const retryable =
         res.status === 429 ||
+        (res.status === 403 && (await isRateLimit403(res))) ||
         (isIdempotent && GCAL_RETRY_5XX.has(res.status));
       if (attempt < maxAttempts && retryable) {
         const retryAfter = Number(res.headers.get("retry-after"));
@@ -1282,15 +1296,25 @@ export async function cleanupOrgCalendarEvents(
   // network blip) we keep the ID in the DB. This prevents a later
   // bulkSyncUpcomingBookings from creating a second event for the same
   // booking while the original still exists on the calendar (doubling bug).
-  const results = await Promise.allSettled(
-    bookings.map((b) =>
-      gcalFetch(
-        conn.access_token,
-        `/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(b.google_calendar_event_id)}`,
-        { method: "DELETE" },
-      ),
-    ),
-  );
+  // A few at a time. Sent all at once (a company has hundreds of upcoming
+  // visits) Google refused part of them as too fast, those events stayed
+  // on the calendar, and with the connection then switched off nothing
+  // came back for them.
+  const BATCH = 5;
+  const results: PromiseSettledResult<Response>[] = [];
+  for (let i = 0; i < bookings.length; i += BATCH) {
+    results.push(
+      ...(await Promise.allSettled(
+        bookings.slice(i, i + BATCH).map((b) =>
+          gcalFetch(
+            conn.access_token,
+            `/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(b.google_calendar_event_id)}`,
+            { method: "DELETE" },
+          ),
+        ),
+      )),
+    );
+  }
 
   // An event is "confirmed gone" if the delete returned 2xx, 404 (not found
   // — already deleted), or 410 (gone). Any other status or a network error
