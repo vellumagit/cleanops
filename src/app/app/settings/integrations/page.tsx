@@ -43,6 +43,7 @@ import {
   connectQuickBooksAction,
   disconnectQuickBooksAction,
 } from "./quickbooks-actions";
+import { SubmitButton } from "@/components/submit-button";
 import { StripeDisconnectButton } from "./stripe-connect-actions";
 import { IntegrationRequestForm } from "./integration-request-form";
 import { getOrgTimezone } from "@/lib/org-timezone";
@@ -115,7 +116,13 @@ export default async function IntegrationsPage({
       "provider, status, external_account_id, connected_at, updated_at, last_error",
     )
     .eq("organization_id", membership.organization_id)
-    .eq("status", "active");
+    .eq("status", "active")
+    // The company's connections only. A person's own calendar (connected
+    // from their profile) has a membership_id, and was read here too: the
+    // card then showed it as the company's, "Connected", and Disconnect,
+    // which rightly leaves a person's calendar alone, changed nothing on
+    // screen however often it was pressed (Brian on Velluma, 2026-12-05).
+    .is("membership_id" as never, null as never);
 
   // A connection that stopped working (a revoked grant, an expired token) is
   // flipped to "error" by the sync that hit it. The read above only sees
@@ -531,14 +538,19 @@ export default async function IntegrationsPage({
                         </button>
                       </form>
                     )}
+                    {/* Says it is working: taking the company's events off
+                        Google can take several seconds, and a button that
+                        showed nothing was pressed again and again. */}
                     <form action={disconnectAction}>
-                      <button
-                        type="submit"
-                        className="inline-flex w-full items-center justify-center gap-1 rounded-md border border-border bg-background px-3 py-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+                      <SubmitButton
+                        variant="outline"
+                        size="sm"
+                        pendingLabel="Disconnecting…"
+                        className="w-full text-xs text-muted-foreground"
                       >
                         <XCircle className="h-3 w-3" />
                         Disconnect
-                      </button>
+                      </SubmitButton>
                     </form>
                   </div>
                 ) : (
