@@ -5081,14 +5081,20 @@ export async function assignBookingCrewAction(
   }
 
   // Update personal calendars for all newly assigned members (and remove
-  // events for unassigned ones). Fire-and-forget.
+  // events for unassigned ones).
+  //
+  // Both calendar pushes below run in after(). They used to be started and
+  // not waited for, and a server function that has already answered can be
+  // frozen with the work half done: the event kept its old length. Svitlana,
+  // 2026-12-09: a second cleaner added here left a six-hour visit at six
+  // hours on the company's Google Calendar instead of three.
   if (existing) {
     // Minus anyone a series save left off this visit for another job.
     const offThisVisit = leftOffByBooking(seriesCover).get(id);
     const allAssignees = ([primaryId, ...additionalIds].filter(
       Boolean,
     ) as string[]).filter((m) => !offThisVisit?.has(m));
-    syncMemberCalendarEvents(id, allAssignees, {
+    const forMembers = {
       id,
       scheduled_at: existing.scheduled_at,
       duration_minutes: existing.duration_minutes,
@@ -5096,8 +5102,11 @@ export async function assignBookingCrewAction(
       address: existing.address,
       notes: existing.notes,
       client_name: existing.client?.name ?? undefined,
-    }).catch((err) =>
-      console.error("[gcal/member] quick-assign sync failed:", err),
+    };
+    after(() =>
+      syncMemberCalendarEvents(id, allAssignees, forMembers).catch((err) =>
+        console.error("[gcal/member] quick-assign sync failed:", err),
+      ),
     );
   }
 
@@ -5124,7 +5133,7 @@ export async function assignBookingCrewAction(
         gcal.client_id ?? "",
         primaryId,
       );
-      updateCalendarEvent(membership.organization_id, {
+      const forOrg = {
         id,
         google_calendar_event_id: gcal.google_calendar_event_id,
         scheduled_at: existing.scheduled_at,
@@ -5134,8 +5143,14 @@ export async function assignBookingCrewAction(
         notes: existing.notes,
         client_name: labels.clientName,
         employee_name: labels.employeeName,
-      }).catch((err) =>
-        console.error("[gcal] quick-assign event refresh failed:", err),
+      };
+      const orgId = membership.organization_id;
+      after(() =>
+        updateCalendarEvent(orgId, forOrg)
+          .then(() => undefined)
+          .catch((err) =>
+            console.error("[gcal] quick-assign event refresh failed:", err),
+          ),
       );
     }
   }
