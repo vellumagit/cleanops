@@ -29,6 +29,7 @@ import { BookingStatusDropdown } from "@/app/app/bookings/booking-status-dropdow
 import { humanizeEnum } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { ScheduleBooking, ScheduleEmployee } from "./data";
+import { windowLengthLabel } from "./job-window";
 import { AssignCrewDialog } from "@/app/app/bookings/assign-crew-dialog";
 import { OpenInMaps } from "@/components/open-in-maps";
 import {
@@ -225,7 +226,7 @@ export function BookingQuickView({
               {formatDateTime(booking.scheduled_at, tz)}
             </span>
             <span className="ml-2 text-xs text-muted-foreground">
-              · {formatDuration(booking.duration_minutes)}
+              · {windowLengthLabel(booking)}
               {hasSplits && (
                 <span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium uppercase text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
                   Split shift

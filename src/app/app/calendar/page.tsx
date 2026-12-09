@@ -8,6 +8,8 @@ import { describeRecurrence } from "@/lib/recurrence";
 import { fetchBookingFormOptions } from "@/app/app/bookings/options";
 import { getOrgCurrency } from "@/lib/org-currency";
 import { getOrgTimezone } from "@/lib/org-timezone";
+import { orgDividesCrewHours } from "@/lib/crew-hours";
+import { teamMinutes } from "@/lib/job-state";
 import {
   startOfMonth,
   endOfMonth,
@@ -134,11 +136,14 @@ export default async function CalendarPage() {
     formOptions,
     currency,
     tz,
+    orgDivides,
+    dividedResult,
   ] = await Promise.all([
     supabase
       .from("bookings")
       .select(
         `id, scheduled_at, duration_minutes, service_type, status, address, series_id,
+         crew:booking_assignees ( membership_id, split_duration_minutes ),
          client:clients ( name ),
          assigned:memberships!bookings_assigned_to_fkey ( display_name, profile:profiles ( full_name ) )`,
       )
@@ -185,7 +190,22 @@ export default async function CalendarPage() {
     fetchBookingFormOptions(),
     getOrgCurrency(membership.organization_id),
     getOrgTimezone(membership.organization_id),
+    orgDividesCrewHours(membership.organization_id),
+    // The per-visit "divide hours" tick is not in the generated types, so it
+    // is read on its own and cast, as the schedule board does. Only the
+    // ticked ones: on most companies that is none.
+    supabase
+      .from("bookings" as never)
+      .select("id")
+      .eq("divide_hours_evenly" as never, true as never)
+      .gte("scheduled_at" as never, rangeStart.toISOString() as never)
+      .lte("scheduled_at" as never, rangeEnd.toISOString() as never) as unknown as Promise<{
+      data: Array<{ id: string }> | null;
+    }>,
   ]);
+  const tickedToDivide = new Set(
+    (dividedResult.data ?? []).map((r) => r.id),
+  );
 
   // One batch lookup for the series behind whatever bookings are in range,
   // so an event can say "Every 4 weeks" instead of just looking repeated.
@@ -230,9 +250,23 @@ export default async function CalendarPage() {
   const bookingEvents: CalendarEvent[] = (bookingsResult.data ?? []).map(
     (b) => {
       const start = new Date(b.scheduled_at);
-      const end = new Date(
-        start.getTime() + (b.duration_minutes ?? 60) * 60_000,
-      );
+      // The crew's shared window, not the hours entered: with "divide crew
+      // hours" on, six hours with two cleaners ends three hours after it
+      // starts. Same rule as the schedule board (scheduling/job-window.ts).
+      // A split shift is a hand-off and keeps the full hours.
+      const crew =
+        (b as unknown as {
+          crew?: Array<{ split_duration_minutes: number | null }> | null;
+        }).crew ?? [];
+      const isSplit = crew.some((c) => (c.split_duration_minutes ?? 0) > 0);
+      const divides = orgDivides || tickedToDivide.has(b.id);
+      const shownMinutes = isSplit
+        ? (b.duration_minutes ?? 60)
+        : teamMinutes(
+            { duration_minutes: b.duration_minutes ?? 60, divides_hours: divides },
+            crew.length,
+          );
+      const end = new Date(start.getTime() + shownMinutes * 60_000);
       const clientName =
         (b.client as unknown as { name: string } | null)?.name ?? "No client";
       // Use memberDisplayName so shadow-employees (manually added via

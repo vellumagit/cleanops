@@ -26,6 +26,7 @@ import type {
   ScheduleBooking,
   ScheduleEmployee,
 } from "./data";
+import { windowLengthLabel } from "./job-window";
 import {
   availabilityWindowsFor,
   formatAvailabilityWindows,
@@ -752,7 +753,7 @@ function BookingCard({
       </div>
       <div className="truncate tabular-nums text-muted-foreground">
         {formatHourMinute(booking.scheduled_at, tz)} ·{" "}
-        {booking.duration_minutes}m
+        {windowLengthLabel(booking)}
       </div>
       <div className="mt-1 flex items-center gap-1 flex-wrap">
         <StatusBadge

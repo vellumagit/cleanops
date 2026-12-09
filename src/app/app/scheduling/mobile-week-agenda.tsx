@@ -8,6 +8,7 @@ import { StatusBadge, bookingStatusTone } from "@/components/status-badge";
 import { humanizeEnum } from "@/lib/format";
 import { WarningDot, WarningProvider } from "./warning-dot";
 import type { ScheduleBooking, ScheduleEmployee } from "./data";
+import { windowMinutes } from "./job-window";
 import type { BookingWarning } from "@/app/app/bookings/booking-warnings";
 
 function formatTime(iso: string, tz: string) {
@@ -110,7 +111,9 @@ export function MobileWeekAgenda({
         ymd,
         date,
         bookings: dayBookings,
-        minutes: dayBookings.reduce((n, b) => n + (b.duration_minutes || 0), 0),
+        // booked-hours: the day's total is work to be done, person-hours, so
+        // it adds up the hours entered and is not divided by crew.
+        minutes: dayBookings.reduce((n, { duration_minutes }) => n + (duration_minutes || 0), 0),
         // `staffed` is the shared rule — assignee OR crew OR a claimed bench
         // offer — so this dot agrees with the coverage banner.
         unstaffed: dayBookings.filter((b) => !b.staffed).length,
@@ -278,7 +281,7 @@ export function MobileWeekAgenda({
                         {formatTime(b.scheduled_at, tz)}
                       </span>
                       <span className="block text-[11px] text-muted-foreground">
-                        {formatMins(b.duration_minutes)}
+                        {formatMins(windowMinutes(b))}
                       </span>
                     </span>
 

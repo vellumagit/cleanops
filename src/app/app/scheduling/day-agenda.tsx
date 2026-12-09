@@ -12,6 +12,7 @@ import type {
   ScheduleBooking,
   ScheduleEmployee,
 } from "./data";
+import { windowMinutes } from "./job-window";
 import {
   availabilityWindowsFor,
   formatAvailabilityWindows,
@@ -184,7 +185,7 @@ export function DayAgenda({
         // one full slot so it's readable and tappable.
         // Stops at midnight: a visit that runs past it used to carry on
         // below the last hour of the day, into blank space.
-        endMin: Math.min(startMin + Math.max(b.duration_minutes, SLOT_MINUTES), 24 * 60),
+        endMin: Math.min(startMin + Math.max(windowMinutes(b), SLOT_MINUTES), 24 * 60),
       };
     });
     const lanes = layoutLanes(items);
@@ -373,8 +374,8 @@ export function DayAgenda({
                     </div>
                     <div className="truncate text-[10px] leading-tight text-muted-foreground">
                       {formatTimeLabel(pos.startMin)} –{" "}
-                      {formatTimeLabel(pos.startMin + b.duration_minutes)}
-                      {pos.startMin + b.duration_minutes > 24 * 60 && " next day"}
+                      {formatTimeLabel(pos.startMin + windowMinutes(b))}
+                      {pos.startMin + windowMinutes(b) > 24 * 60 && " next day"}
                       {assignees.length > 0 ? (
                         <> · {assignees.join(", ")}</>
                       ) : b.staffed ? (

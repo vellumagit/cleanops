@@ -28,6 +28,7 @@ import type {
   ScheduleBooking,
   ScheduleEmployee,
 } from "./data";
+import { windowLengthLabel, windowMinutes } from "./job-window";
 import {
   availabilityWindowsFor,
   formatAvailabilityWindows,
@@ -474,7 +475,7 @@ export function DispatchGrid({
             <div className="rounded-md border border-border bg-background px-2 py-1.5 text-xs shadow-lg ring-2 ring-primary">
               <div className="font-semibold">{activeBooking.client_name}</div>
               <div className="text-muted-foreground">
-                {activeBooking.duration_minutes}m
+                {windowLengthLabel(activeBooking)}
               </div>
             </div>
           ) : null}
@@ -584,12 +585,15 @@ function EmployeeColumn({
         // A visit that runs past midnight stops at the bottom of the day
         // and says when it ends. It used to carry on into blank space below
         // the last hour.
-        const onThisDay = minutesBeforeMidnight(startMin, b.duration_minutes);
-        const runsPastMidnight = onThisDay < b.duration_minutes;
+        // The crew's shared window, not the hours entered: six hours with two
+        // cleaners is a three-hour block (job-window.ts).
+        const shownMinutes = windowMinutes(b);
+        const onThisDay = minutesBeforeMidnight(startMin, shownMinutes);
+        const runsPastMidnight = onThisDay < shownMinutes;
         const height = runsPastMidnight
           ? (onThisDay / SLOT_MINUTES) * SLOT_PX
           : Math.max(
-              (b.duration_minutes / SLOT_MINUTES) * SLOT_PX,
+              (shownMinutes / SLOT_MINUTES) * SLOT_PX,
               SLOT_PX, // at least 1 slot so short jobs are clickable
             );
         return (
@@ -752,10 +756,10 @@ function PositionedBooking({
               minute: "2-digit",
               timeZone: tz,
             })}{" "}
-            · {booking.duration_minutes}m
+            · {windowLengthLabel(booking)}
             {endsNextDay &&
               ` · ends ${new Date(
-                new Date(booking.scheduled_at).getTime() + booking.duration_minutes * 60_000,
+                new Date(booking.scheduled_at).getTime() + windowMinutes(booking) * 60_000,
               ).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: tz })} next day`}
           </div>
           {height >= SLOT_PX * 2 && (
