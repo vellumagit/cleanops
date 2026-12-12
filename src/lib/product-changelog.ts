@@ -2,7 +2,6 @@ import "server-only";
 import { randomBytes } from "crypto";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { sendEmail } from "@/lib/email";
-import { resolveAutomationEnabled } from "@/lib/automation-defaults";
 import { maskEmail } from "@/lib/log-redact";
 
 /**
@@ -16,8 +15,8 @@ import { maskEmail } from "@/lib/log-redact";
  * Gating, in order:
  *   1. There must be published, unsent entries — a quiet week sends nothing.
  *      ("Only when big changes are made.")
- *   2. Org master switch on AND product_changelog_email enabled (opt-in, like
- *      every automation).
+ *   2. The org has not switched product_changelog_email off. On by default
+ *      and not paused by the master switch (since 2026-12-11).
  *   3. The individual recipient hasn't one-click unsubscribed.
  *
  * This is commercial email under CASL/CAN-SPAM, so every send carries an RFC
@@ -162,9 +161,12 @@ export async function sendProductChangelog(options?: {
 
   const optedInOrgs = new Map<string, string>();
   for (const o of orgRows ?? []) {
-    if (o.automations_enabled !== true) continue;
-    if (!resolveAutomationEnabled(o.automation_settings, "product_changelog_email"))
-      continue;
+    // On unless the company switched it off, whatever the master switch
+    // says. It was opt-in behind the master switch until 2026-12-11, which
+    // meant a company that signed up and never opened Automations heard
+    // nothing from Sollos again. Brian: send it to every signed-up owner
+    // unless they unsubscribe.
+    if (o.automation_settings?.product_changelog_email?.enabled === false) continue;
     optedInOrgs.set(o.id, o.name);
   }
   if (optedInOrgs.size === 0) {

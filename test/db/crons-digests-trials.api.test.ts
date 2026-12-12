@@ -252,7 +252,10 @@ describe.skipIf(!hasPostgrest)("admin/changelog and product-changelog: written o
     const unsubscribed = await addMember(api.sql, inOrg.org, "owner", "Second Owner");
     await api.sql("update public.memberships set product_updates_unsubscribed_at = now() where id = $1", [unsubscribed.membershipId]);
     const outOrg = await company("Changelog Out", { settings: { product_changelog_email: { enabled: false } } });
-    const masterOff = await company("Changelog Master Off", { automations: false, settings: { product_changelog_email: { enabled: true } } });
+    // On unless switched off: a company that never opened Automations, and
+    // one with the master switch off, both get it.
+    const masterOff = await company("Changelog Master Off", { automations: false });
+    const neverSet = await company("Changelog Never Set");
 
     // A dry run counts and sends nothing.
     const dry = await call(GET, "/api/cron/product-changelog?dry_run=1");
@@ -278,7 +281,10 @@ describe.skipIf(!hasPostgrest)("admin/changelog and product-changelog: written o
     expect(mail.html).toContain("<li");
     expect(mail.html).not.toContain("Secret draft");
     expect(mail.headers["List-Unsubscribe"]).toMatch(new RegExp(`^<${SITE}/api/u/p/.{8,}>$`));
-    for (const quiet of [unsubscribed, inOrg.admin, inOrg.manager, outOrg.owner, masterOff.owner]) {
+    for (const told of [masterOff.owner, neverSet.owner]) {
+      expect(await mailTo(told), "on by default, master switch or not").toHaveLength(1);
+    }
+    for (const quiet of [unsubscribed, inOrg.admin, inOrg.manager, outOrg.owner]) {
       expect(await mailTo(quiet)).toHaveLength(0);
     }
     const stamped = await api.sql<{ title: string; sent: boolean }>(
@@ -299,9 +305,15 @@ describe.skipIf(!hasPostgrest)("admin/changelog and product-changelog: written o
   it("a run where every send fails does not use up the announcement", async () => {
     const { GET } = await import("@/app/api/cron/product-changelog/route");
     const c = await company("Changelog Bounce", { settings: { product_changelog_email: { enabled: true } } });
-    // Only this org's owner is opted in for this run (the others are switched off, then back).
-    const paused = await api.sql<{ id: string }>(
-      "update public.organizations set automations_enabled = false where id <> $1 and automations_enabled returning id",
+    // Only this org's owner gets it for this run (the others switch this
+    // email off, then get their settings back). The master switch no longer
+    // stops it, so pausing by that would leave them all receiving.
+    const paused = await api.sql<{ id: string; was: unknown }>(
+      `with before as (select id, automation_settings as was from public.organizations where id <> $1)
+       update public.organizations o
+          set automation_settings = coalesce(o.automation_settings, '{}'::jsonb) || '{"product_changelog_email":{"enabled":false}}'::jsonb
+         from before where o.id = before.id
+       returning o.id, before.was`,
       [c.org],
     );
     try {
@@ -316,7 +328,9 @@ describe.skipIf(!hasPostgrest)("admin/changelog and product-changelog: written o
       await call(GET, "/api/cron/product-changelog?force=1");
       expect(await mailTo(c.owner)).toHaveLength(1);
     } finally {
-      await api.sql("update public.organizations set automations_enabled = true where id = any($1::uuid[])", [paused.map((p) => p.id)]);
+      for (const p of paused) {
+        await api.sql("update public.organizations set automation_settings = $2::jsonb where id = $1", [p.id, JSON.stringify(p.was ?? {})]);
+      }
     }
   });
 

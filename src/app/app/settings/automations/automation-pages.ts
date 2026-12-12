@@ -498,8 +498,10 @@ export const AUTOMATION_PAGES: AutomationPage[] = [
             key: "product_changelog_email",
             title: "Sollos product updates",
             description:
-              "Emails you a short summary of what's new in Sollos when we ship meaningful changes. At most weekly; nothing on a quiet week. Each owner can unsubscribe from their own copy.",
+              "Emails you a short summary of what's new in Sollos when we ship meaningful changes. At most weekly; nothing on a quiet week. On by default and not paused by the master switch. Each owner can unsubscribe from their own copy.",
             trigger: "Weekly, only when there's something to report",
+            defaultOn: true,
+            ignoresMaster: true,
           },
         ],
       },
