@@ -334,7 +334,7 @@ export default async function BookingDetailPage({
     ? await supabase
         .from("booking_prepayments" as never)
         .select(
-          "id, amount_cents, method, reference, received_at, applied_invoice:invoices!booking_prepayments_applied_invoice_id_fkey ( id, number )",
+          "id, amount_cents, method, reference, received_at, applied_at, applied_payment_id, applied_invoice:invoices!booking_prepayments_applied_invoice_id_fkey ( id, number )",
         )
         .eq("booking_id" as never, id as never)
         .order("received_at" as never)
@@ -345,6 +345,8 @@ export default async function BookingDetailPage({
       method: PrepaymentRow["method"];
       reference: string | null;
       received_at: string;
+      applied_at: string | null;
+      applied_payment_id: string | null;
       applied_invoice: { id: string; number: string | null } | null;
     }> | null;
   };
@@ -359,7 +361,11 @@ export default async function BookingDetailPage({
       year: "numeric",
       timeZone: tz,
     }),
-    applied_invoice: p.applied_invoice,
+    // "On an invoice" means its payment is there. A row that was moved and
+    // then lost its payment (the payment or the invoice was deleted) is on
+    // nothing, and must not be shown as waiting either: it never moves again.
+    applied_invoice: p.applied_payment_id ? p.applied_invoice : null,
+    stranded: Boolean(p.applied_at) && !p.applied_payment_id,
   }));
 
   // Photos are read-visible to any org member (RLS enforces that). Upload
@@ -1062,6 +1068,7 @@ export default async function BookingDetailPage({
             <PrepaymentCard
               bookingId={booking.id}
               canRecord={bookingStatus !== "cancelled" && existingInvoice?.status !== "paid"}
+              cancelled={bookingStatus === "cancelled"}
               defaultCents={booking.total_cents ?? 0}
               todayYmd={zonedYmd(new Date(), tz)}
               rows={prepayments}

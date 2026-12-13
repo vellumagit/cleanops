@@ -157,8 +157,66 @@ describe.skipIf(!hasPostgrest)("prepayment: money paid before the job is invoice
     const f = new FormData();
     f.set("id", pp.id);
     f.set("booking_id", visit);
-    await as(c.owner, () => removeBookingPrepaymentAction(f));
+    expect(await as(c.owner, () => removeBookingPrepaymentAction({}, f))).toEqual({});
     expect(await api.sql("select 1 from public.booking_prepayments where id = $1", [pp.id])).toHaveLength(0);
+  });
+
+  // Svit, 2026-12-13 (Tetiana Kichma, Dec 11 visit). $189 recorded on a
+  // finished job went onto its invoice. The price was really $204, so she
+  // deleted the payment and the invoice, changed the price and recorded $204.
+  // The job page then listed both, and Remove on the $189 did nothing and said
+  // nothing: the row was still marked as moved to an invoice that was gone.
+  it("goes when its payment is deleted from the invoice, so the job never lists money that is on no invoice", async () => {
+    const { recordBookingPrepaymentAction } = await import("@/app/app/bookings/prepayment-actions");
+    const { markBookingCompleteAction } = await import("@/app/app/bookings/actions");
+    const { deleteInvoicePaymentAction } = await import("@/app/app/invoices/actions");
+    const c = await company();
+    const visit = await job(c, -3, "confirmed", 18900);
+    await as(c.owner, () => markBookingCompleteAction(visit));
+    const [inv] = await api.sql<{ id: string }>("select id from public.invoices where booking_id = $1", [visit]);
+    expect(await as(c.owner, () => recordBookingPrepaymentAction(visit, {}, payment("189.00"))), api.log()).toEqual({ ok: true, appliedTo: inv.id });
+    const [paid] = await api.sql<{ id: string }>("select id from public.invoice_payments where invoice_id = $1", [inv.id]);
+
+    const f = new FormData();
+    f.set("payment_id", paid.id);
+    f.set("invoice_id", inv.id);
+    await as(c.owner, () => deleteInvoicePaymentAction(f));
+    expect(await api.sql("select 1 from public.invoice_payments where id = $1", [paid.id])).toHaveLength(0);
+    expect(await api.sql("select 1 from public.booking_prepayments where booking_id = $1", [visit]), "the job still lists the deleted payment").toHaveLength(0);
+  });
+
+  it("Remove takes one whose invoice payment is gone, and says why when it can't remove one", async () => {
+    const { recordBookingPrepaymentAction, removeBookingPrepaymentAction } = await import("@/app/app/bookings/prepayment-actions");
+    const { markBookingCompleteAction } = await import("@/app/app/bookings/actions");
+    const c = await company();
+    const visit = await job(c, -3, "confirmed", 20400);
+    await as(c.owner, () => markBookingCompleteAction(visit));
+    const [inv] = await api.sql<{ id: string }>("select id from public.invoices where booking_id = $1", [visit]);
+    await api.sql("update public.invoices set number = 'INV-TEST-1' where id = $1", [inv.id]);
+    await as(c.owner, () => recordBookingPrepaymentAction(visit, {}, payment("204.00")));
+    const [onInvoice] = await api.sql<{ id: string }>("select id from public.booking_prepayments where booking_id = $1", [visit]);
+    // The row Svit was left with: marked as moved, its invoice and payment gone.
+    const [stuck] = await api.sql<{ id: string }>(
+      `insert into public.booking_prepayments (organization_id, booking_id, client_id, amount_cents, method, received_at, applied_at)
+       values ($1, $2, $3, 18900, 'bank_transfer', now(), now()) returning id`,
+      [c.org, visit, c.client],
+    );
+    const form = (id: string) => {
+      const f = new FormData();
+      f.set("id", id);
+      f.set("booking_id", visit);
+      return f;
+    };
+
+    expect(await as(c.owner, () => removeBookingPrepaymentAction({}, form(stuck.id)))).toEqual({});
+    expect(await api.sql("select 1 from public.booking_prepayments where id = $1", [stuck.id])).toHaveLength(0);
+
+    // One that is a payment on an invoice stays, and the press is answered.
+    const refused = (await as(c.owner, () => removeBookingPrepaymentAction({}, form(onInvoice.id)))) as { error?: string };
+    expect(refused.error).toContain("INV-TEST-1");
+    expect(await api.sql("select 1 from public.booking_prepayments where id = $1", [onInvoice.id])).toHaveLength(1);
+    const byManager = (await as(c.manager, () => removeBookingPrepaymentAction({}, form(onInvoice.id)))) as { error?: string };
+    expect(byManager.error).toBe("Only owners and admins can remove payments.");
   });
 });
 

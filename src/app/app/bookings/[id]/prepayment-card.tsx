@@ -14,6 +14,7 @@ import {
   recordBookingPrepaymentAction,
   removeBookingPrepaymentAction,
   type PrepaymentState,
+  type RemovePrepaymentState,
 } from "../prepayment-actions";
 
 export type PrepaymentRow = {
@@ -22,8 +23,39 @@ export type PrepaymentRow = {
   method: (typeof PAYMENT_METHODS)[number];
   reference: string | null;
   received_label: string;
+  /** The invoice its payment is on. Null while it waits on the job. */
   applied_invoice: { id: string; number: string | null } | null;
+  /** Was moved onto an invoice, and that payment has since been deleted. It
+   *  is on no invoice and never moves again: all that's left is to remove it. */
+  stranded: boolean;
 };
+
+/** Remove, with the server's answer shown under it: a press that removes
+ *  nothing must say why (it used to do nothing at all). */
+function RemovePrepayment({ id, bookingId }: { id: string; bookingId: string }) {
+  const [state, action, pending] = useActionState(
+    removeBookingPrepaymentAction,
+    {} as RemovePrepaymentState,
+  );
+  return (
+    <form action={action} className="flex shrink-0 flex-col items-end gap-1">
+      <input type="hidden" name="id" value={id} />
+      <input type="hidden" name="booking_id" value={bookingId} />
+      <button
+        type="submit"
+        disabled={pending}
+        className="text-[11px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline disabled:opacity-60"
+      >
+        {pending ? "Removing…" : "Remove"}
+      </button>
+      {state.error && (
+        <p role="alert" className="max-w-[11rem] text-right text-[11px] font-medium text-destructive">
+          {state.error}
+        </p>
+      )}
+    </form>
+  );
+}
 
 /**
  * "Sylvia paid yesterday for today's clean." Records money that arrived
@@ -34,14 +66,17 @@ export type PrepaymentRow = {
 export function PrepaymentCard({
   bookingId,
   canRecord,
+  cancelled,
   defaultCents,
   todayYmd,
   rows,
 }: {
   bookingId: string;
-  /** False on a cancelled job: its prepayments still show, but nothing new
-   *  is recorded against it. */
+  /** False on a cancelled job, and on one whose invoice is already paid: its
+   *  prepayments still show, but nothing new is recorded against it. */
   canRecord: boolean;
+  /** Why nothing new is recorded, when it is the job and not a paid invoice. */
+  cancelled: boolean;
   /** The job's price, to prefill the amount. */
   defaultCents: number;
   /** Today in the org's timezone, YYYY-MM-DD. */
@@ -53,7 +88,7 @@ export function PrepaymentCard({
     {} as PrepaymentState,
   );
   const [open, setOpen] = useState(false);
-  const waiting = rows.filter((r) => !r.applied_invoice);
+  const waiting = rows.filter((r) => !r.applied_invoice && !r.stranded);
   const waitingCents = waiting.reduce((s, r) => s + r.amount_cents, 0);
 
   return (
@@ -89,29 +124,24 @@ export function PrepaymentCard({
                         {r.applied_invoice.number ?? "the invoice"}
                       </Link>
                     </>
-                  ) : (
+                  ) : r.stranded ? (
+                    "Not on an invoice: its payment there was deleted"
+                  ) : canRecord ? (
                     "Goes on the invoice when it's made"
+                  ) : (
+                    "Not on an invoice"
                   )}
                 </p>
               </div>
               {!r.applied_invoice && (
-                <form action={removeBookingPrepaymentAction}>
-                  <input type="hidden" name="id" value={r.id} />
-                  <input type="hidden" name="booking_id" value={bookingId} />
-                  <button
-                    type="submit"
-                    className="text-[11px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
-                  >
-                    Remove
-                  </button>
-                </form>
+                <RemovePrepayment id={r.id} bookingId={bookingId} />
               )}
             </li>
           ))}
         </ul>
       )}
 
-      {waiting.length > 0 && (
+      {canRecord && waiting.length > 0 && (
         <p className="mt-2 text-[11px] text-muted-foreground">
           {formatCurrencyCents(waitingCents)} waiting for this job&apos;s invoice.
         </p>
@@ -128,8 +158,9 @@ export function PrepaymentCard({
       {!canRecord ? (
         waiting.length > 0 && (
           <p className="mt-2 text-[11px] font-medium text-amber-700 dark:text-amber-400">
-            This job is cancelled — refund this, or record it on the
-            client&apos;s next job and remove it here.
+            {cancelled
+              ? "This job is cancelled — refund this, or record it on the client's next job and remove it here."
+              : `This job's invoice is already paid, so ${formatCurrencyCents(waitingCents)} here isn't on it. Remove it if it was entered twice, or record it on the invoice if the client paid extra.`}
           </p>
         )
       ) : !open ? (

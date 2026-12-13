@@ -144,36 +144,69 @@ export async function recordBookingPrepaymentAction(
   return { ok: true, appliedTo: invoiceId };
 }
 
+export type RemovePrepaymentState = { error?: string };
+
 /**
- * Remove a prepayment recorded by mistake. Only while it's still on the
- * booking — once it's on an invoice it's an invoice payment, and that's
- * where it gets edited or removed.
+ * Remove a prepayment recorded by mistake. Only while it isn't a payment on
+ * an invoice — once it is, that's where it gets edited or removed (and
+ * deleting the payment there takes this row with it).
+ *
+ * "Isn't a payment" is applied_payment_id being empty, not applied_at: a row
+ * whose invoice or payment was deleted afterwards kept applied_at, so this
+ * matched nothing, deleted nothing and said nothing (Svit, 2026-12-13: a $189
+ * entry nobody could remove). Every refusal answers the press in words.
  */
-export async function removeBookingPrepaymentAction(formData: FormData) {
+export async function removeBookingPrepaymentAction(
+  _prev: RemovePrepaymentState,
+  formData: FormData,
+): Promise<RemovePrepaymentState> {
   const id = String(formData.get("id") ?? "");
   const bookingId = String(formData.get("booking_id") ?? "");
-  if (!id) return;
+  if (!id) return { error: "Couldn't tell which payment to remove. Reload the page and try again." };
   const { membership, supabase } = await getActionContext();
-  if (!["owner", "admin"].includes(membership.role)) return;
+  if (!["owner", "admin"].includes(membership.role)) {
+    return { error: "Only owners and admins can remove payments." };
+  }
 
-  const { data: removed } = (await supabase
+  const { data: removed, error } = (await supabase
     .from("booking_prepayments" as never)
     .delete()
     .eq("id" as never, id as never)
     .eq("organization_id" as never, membership.organization_id as never)
-    .is("applied_at" as never, null)
+    .is("applied_payment_id" as never, null)
     .select("id, amount_cents")) as unknown as {
     data: Array<{ id: string; amount_cents: number }> | null;
+    error: { message: string } | null;
   };
-
-  if (removed?.length) {
-    await logAuditEvent({
-      membership,
-      action: "delete",
-      entity: "booking",
-      entity_id: bookingId || id,
-      before: { prepayment_id: id, amount_cents: removed[0].amount_cents },
-    });
+  if (error) {
+    console.error("[prepayments] remove failed:", error.message);
+    return { error: "Couldn't remove this payment. Try again." };
   }
+
   if (bookingId) revalidatePath(`/app/bookings/${bookingId}`);
+
+  if (!removed?.length) {
+    // Nothing went. Say which it is: already gone, or now an invoice payment.
+    const { data: still } = (await supabase
+      .from("booking_prepayments" as never)
+      .select("id, invoice:invoices!booking_prepayments_applied_invoice_id_fkey ( number )")
+      .eq("id" as never, id as never)
+      .maybeSingle()) as unknown as {
+      data: { id: string; invoice: { number: string | null } | null } | null;
+    };
+    if (!still) return {}; // Already removed (a second press): the page shows it gone.
+    console.log(`[prepayments] remove refused: ${id} is a payment on an invoice`);
+    return {
+      error: `This payment is on ${still.invoice?.number ?? "the job's invoice"} now. Remove it from the invoice's payments instead.`,
+    };
+  }
+
+  await logAuditEvent({
+    membership,
+    action: "delete",
+    entity: "booking",
+    entity_id: bookingId || id,
+    before: { prepayment_id: id, amount_cents: removed[0].amount_cents },
+  });
+  return {};
 }

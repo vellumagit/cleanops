@@ -1156,11 +1156,44 @@ export async function deleteInvoicePaymentAction(formData: FormData) {
     );
   }
 
+  // A payment that started as "paid in advance" on a job: read which, before
+  // the delete blanks the link. Its row on the job goes with the payment, or
+  // the job goes on listing money that is on no invoice, with a Remove that
+  // can't take it (Svit, 2026-12-13).
+  const { data: fromPrepayments } = (await supabase
+    .from("booking_prepayments" as never)
+    .select("id")
+    .eq("applied_payment_id" as never, paymentId as never)) as unknown as {
+    data: Array<{ id: string }> | null;
+  };
+
   const { error } = await supabase
     .from("invoice_payments")
     .delete()
     .eq("id", paymentId);
   if (error) throw error;
+
+  // After the payment, so a failed payment delete leaves both in place.
+  const prepaymentIds = (fromPrepayments ?? []).map((p) => p.id);
+  let prepaymentsRemoved = 0;
+  if (prepaymentIds.length > 0) {
+    const { data: gone, error: prepaymentErr } = (await supabase
+      .from("booking_prepayments" as never)
+      .delete()
+      .in("id" as never, prepaymentIds as never)
+      .select("id")) as unknown as {
+      data: Array<{ id: string }> | null;
+      error: { message: string } | null;
+    };
+    prepaymentsRemoved = gone?.length ?? 0;
+    if (prepaymentErr || prepaymentsRemoved !== prepaymentIds.length) {
+      // Not fatal: the job page still offers Remove on what's left.
+      console.error(
+        `[prepayments] payment ${paymentId} deleted but ${prepaymentIds.length - prepaymentsRemoved} job row(s) stayed:`,
+        prepaymentErr?.message ?? "no rows deleted",
+      );
+    }
+  }
 
   await logAuditEvent({
     membership,
@@ -1168,6 +1201,7 @@ export async function deleteInvoicePaymentAction(formData: FormData) {
     entity: "invoice",
     entity_id: invoiceId,
     before: prev ?? null,
+    ...(prepaymentsRemoved > 0 ? { after: { prepayments_removed: prepaymentsRemoved } } : {}),
   });
 
   revalidatePath(`/app/invoices/${invoiceId}`);
