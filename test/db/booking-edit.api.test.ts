@@ -185,8 +185,12 @@ describe.skipIf(!hasPostgrest)("the booking edit form on a weekly series", () =>
     expect(rows.map((r) => r.id), "same visits, none rebuilt").toEqual(s.visits);
     expect(rows.map((r) => r.total)).toEqual([14000, 17500, 17500, 17500]);
     expect(rows.map((r) => r.notes)).toEqual([null, "Use the side door", "Use the side door", "Use the side door"]);
-    const [series] = await api.sql<{ total: number }>("select total_cents as total from public.booking_series where id = $1", [s.series]);
+    const [series] = await api.sql<{ total: number; notes: string | null }>(
+      "select total_cents as total, notes from public.booking_series where id = $1",
+      [s.series],
+    );
     expect(series.total).toBe(17500);
+    expect(series.notes).toBe("Use the side door");
   });
 
   it("this and all future, changed to Pending: every later visit reads Pending, the earlier one keeps Confirmed", async () => {

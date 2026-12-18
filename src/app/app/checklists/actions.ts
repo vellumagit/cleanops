@@ -353,51 +353,14 @@ export async function attachTemplateToBookingAction(
   if (!ownTemplate) return { ok: false, error: "Template not found." };
   if (!ownBooking) return { ok: false, error: "Job not found." };
 
-  const { data: items } = (await supabase
-    .from("checklist_template_items")
-    .select("ordinal, title, phase, is_required, kind")
-    .eq("template_id", template_id)
-    .order("ordinal", {
-      ascending: true,
-    })) as unknown as {
-    data: Array<{
-      ordinal: number;
-      title: string;
-      phase: "pre" | "during" | "post";
-      is_required: boolean;
-      kind: ChecklistKind;
-    }> | null;
-  };
-
-  if (!items || items.length === 0) {
-    return { ok: false, error: "Template has no items." };
-  }
-
-  // Find current max ordinal so appending keeps items in order.
-  const { data: existing } = (await supabase
-    .from("booking_checklist_items")
-    .select("ordinal")
-    .eq("booking_id", booking_id)
-    .order("ordinal", { ascending: false })
-    .limit(1)) as unknown as {
-    data: Array<{ ordinal: number }> | null;
-  };
-  const base = (existing?.[0]?.ordinal ?? -1) + 1;
-
-  const rows = items.map((it, idx) => ({
-    organization_id: membership.organization_id,
-    booking_id,
-    source_template_id: template_id,
-    ordinal: base + idx,
-    title: it.title,
-    phase: it.phase,
-    is_required: it.is_required,
-    kind: it.kind,
-  }));
-
-  const { error } = (await supabase
-    .from("booking_checklist_items")
-    .insert(rows)) as unknown as {
+  const { error } = (await createSupabaseAdminClient().rpc(
+    "attach_checklist_template_to_booking" as never,
+    {
+      p_organization_id: membership.organization_id,
+      p_booking_id: booking_id,
+      p_template_id: template_id,
+    } as never,
+  )) as unknown as {
     error: { message: string } | null;
   };
   if (error) return { ok: false, error: error.message };
@@ -405,6 +368,8 @@ export async function attachTemplateToBookingAction(
   revalidatePath(`/app/bookings/${booking_id}`);
   revalidatePath(`/app/bookings/${booking_id}/edit`);
   revalidatePath(`/field/jobs/${booking_id}`);
+  revalidatePath("/app/bookings");
+  revalidatePath("/field/jobs");
   return { ok: true };
 }
 

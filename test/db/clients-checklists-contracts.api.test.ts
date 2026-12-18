@@ -299,6 +299,7 @@ describe.skipIf(!hasPostgrest)("checklists on jobs and clients", { timeout: 120_
     const attach = (m: Member, t: string, booking = b) => as(m, () => checklists.attachTemplateToBookingAction(form({ template_id: t, booking_id: booking })));
 
     expect(await attach(c.manager, first)).toEqual({ ok: true });
+    expect(await attach(c.manager, first)).toEqual({ ok: true });
     expect(await attach(c.manager, second)).toEqual({ ok: true });
     const rows = await api.sql<{ title: string; ordinal: number; source: string; org: string }>(
       "select title, ordinal, source_template_id as source, organization_id as org from public.booking_checklist_items where booking_id = $1 order by ordinal",
@@ -309,6 +310,11 @@ describe.skipIf(!hasPostgrest)("checklists on jobs and clients", { timeout: 120_
       { title: "Sink", ordinal: 1, source: first, org: c.org },
       { title: "Mirror", ordinal: 2, source: second, org: c.org },
     ]);
+    const serviceTemplate = await template(c, "Service default", ["Service task"], c.service);
+    const serviceBooking = await job(c, client, 48, { service: c.service });
+    expect(await itemsOn(serviceBooking)).toEqual(["Service task"]);
+    expect(await attach(c.manager, serviceTemplate, serviceBooking)).toEqual({ ok: true });
+    expect(await itemsOn(serviceBooking)).toEqual(["Service task"]);
     expect(await attach(c.owner, empty)).toEqual({ ok: false, error: "Template has no items." });
     expect(await attach(c.anna, first)).toEqual({ ok: false, error: "Not authorized." });
     expect(await as(c.owner, () => checklists.attachTemplateToBookingAction(form({ template_id: first })))).toEqual({
@@ -381,6 +387,47 @@ describe.skipIf(!hasPostgrest)("checklists on jobs and clients", { timeout: 120_
     await assign(c.owner, { template_id: otherTpl, client_id: client });
     await unassign(c.owner, { template_id: tpl, client_id: client });
     expect((await api.sql<{ t: string | null }>("select default_checklist_template_id as t from public.clients where id = $1", [client]))[0].t).toBe(otherTpl);
+  });
+
+  it("attaching a checklist to a recurring booking covers upcoming and later-generated visits once", async () => {
+    const c = await company();
+    const client = await addClient(api.sql, c.org, "Maya Smith");
+    const tpl = await template(c, "Recurring list", ["Wipe counters", "Check windows"]);
+    const [series] = await api.sql<{ id: string }>(
+      `insert into public.booking_series
+         (organization_id, client_id, pattern, start_time, starts_at, duration_minutes)
+       values ($1, $2, 'weekly', '09:00', current_date, 120)
+       returning id`,
+      [c.org, client],
+    );
+    const seriesJob = async (hours: number) => {
+      const [booking] = await api.sql<{ id: string }>(
+        `insert into public.bookings
+           (organization_id, client_id, scheduled_at, duration_minutes, service_type, status, series_id)
+         values ($1, $2, now() + make_interval(hours => $3), 120, 'standard', 'confirmed', $4)
+         returning id`,
+        [c.org, client, hours, series.id],
+      );
+      return booking.id;
+    };
+    const first = await seriesJob(48);
+    const second = await seriesJob(72);
+    const attach = (booking: string) =>
+      as(c.owner, () => checklists.attachTemplateToBookingAction(form({ template_id: tpl, booking_id: booking })));
+
+    expect(await attach(first)).toEqual({ ok: true });
+    expect(await attach(first)).toEqual({ ok: true });
+    expect(await itemsOn(first)).toEqual(["Wipe counters", "Check windows"]);
+    expect(await itemsOn(second)).toEqual(["Wipe counters", "Check windows"]);
+
+    const later = await seriesJob(96);
+    expect(await itemsOn(later)).toEqual(["Wipe counters", "Check windows"]);
+    expect(
+      await api.sql(
+        "select 1 from public.booking_series_checklist_templates where series_id = $1 and template_id = $2",
+        [series.id, tpl],
+      ),
+    ).toHaveLength(1);
   });
 
   it("a client id from another company can't be given this company's checklist", async () => {
