@@ -35,6 +35,7 @@ import { cn } from "@/lib/utils";
 import { memberDisplayName } from "@/lib/member-display";
 import { getOrgTimezone } from "@/lib/org-timezone";
 import { NeedsYou } from "./needs-you";
+import { NeedsAttention } from "./needs-attention";
 
 export const metadata = { title: "Dashboard" };
 
@@ -333,7 +334,7 @@ export default async function DashboardPage() {
 
   return (
     // flex-col so the sections can carry order-* — on a phone the day's
-    // jobs and the needs-attention card outrank the stat cards, on desktop
+    // jobs and attention panels outrank the stat cards, on desktop
     // (lg:order-none everywhere) the DOM order below is the layout.
     <div className="mx-auto flex w-full max-w-6xl flex-col px-4 py-5 sm:px-6 lg:px-8 lg:py-10">
       <div className="mb-8 flex items-end justify-between gap-4">
@@ -450,6 +451,16 @@ export default async function DashboardPage() {
         <div className="order-2 lg:order-none">
           <Suspense fallback={null}>
             <NeedsYou organizationId={membership.organization_id} />
+          </Suspense>
+        </div>
+      )}
+      {canMoney && (
+        <div className="order-2 lg:order-none">
+          <Suspense fallback={null}>
+            <NeedsAttention
+              organizationId={membership.organization_id}
+              tz={tz}
+            />
           </Suspense>
         </div>
       )}

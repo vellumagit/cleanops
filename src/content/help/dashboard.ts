@@ -20,6 +20,7 @@ Every "today" and "this week" here is counted in your company's time zone (**Set
 - **This week's revenue** — the same seven days, completed jobs only, with the change against the week before.
 - **Outstanding invoices** — what clients still owe on sent invoices (a part-paid invoice counts only what's left), with how many are open and how many are overdue. The card turns amber when anything is overdue.
 - **Needs you** — see below. It only appears when something is on it.
+- **Needs your attention** — invoicing issues: jobs without a price, finished work not invoiced, and empty $0 draft invoices. It only appears when something is on it and only for people with invoice access.
 - **Today's jobs** — every job scheduled today in time order: client, time, the assigned cleaner (or *Unassigned*), status, and price. The heading opens Bookings.
 - **Customer satisfaction** — your average star rating over the last 30 days and how many reviews it's based on.
 - **Top-rated employees** — the five best average ratings over the last 30 days.
@@ -28,6 +29,12 @@ Every "today" and "this week" here is counted in your company's time zone (**Set
 On a phone the order changes so the day comes first: today's jobs and satisfaction, then Needs you, then the figure cards, then the rest.
 
 A manager whose **Invoices & estimates** access is switched off sees two cards instead of four — **Today's jobs** and **This week's jobs** — and paid invoices are left out of Recent activity. See [Roles and permissions](help:roles-and-permissions).
+
+## Needs your attention
+
+This panel appears for people with invoice access when it finds a finished job from the last 45 days with no price, an upcoming job in the next 14 days with no price, finished on-demand work from the last 45 days that has not been invoiced, or an empty $0 draft invoice. Free jobs are not flagged, and billing-cycle clients are left out of the uninvoiced-work list because their invoices are created on schedule.
+
+Unpriced jobs also appear in **Needs you**, where **Set price** opens the job to fix it. The two panels are separate on purpose: **Needs your attention** groups the money-related dashboard warnings, while **Needs you** includes them alongside job and crew decisions.
 
 ## Needs you
 
