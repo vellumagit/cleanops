@@ -159,7 +159,9 @@ Subcontractors and the on-call bench aren't paid in the employee run. Their hour
 
 A tip a client adds at card checkout, or records as received by the business, lands in the **business's** account, so Payroll keeps a ledger of what's still owed to each cleaner: the **Tips to pass on** card. Tips are split across the crew by their minutes on the invoice's jobs. Two ways off the ledger:
 
-- **Mark paid**: the money reached the person (through a run, in cash, however you pay). It records the handover; it doesn't move money.
+- **Mark paid**: the money reached the person (through a run, in cash, however you pay). It records the handover; it doesn't move money. On a pay-period page, it assigns all of that cleaner's outstanding tips to that period. The Payroll overview uses the active period, or the suggested period if no run is active.
+- The period page lists tips paid in that period as a **separate per-cleaner total**, outside employee wages, contractor statements and tax calculations.
+- Tips marked paid before period tracking was added appear under **Previously paid tips without a period**. Assign each one to the correct period there; Sollos does not guess from the paid date.
 - **Keep in business**: the tip was really meant for the business or the owner, or it's a correction. It settles the tip without paying it out, asks you to confirm, and shows on the invoice as *kept by the business*. Owners and admins only. The same button on an invoice's tip box settles every unsettled tip on that invoice. Kept tips show as **Tips kept** in Reports, beside revenue rather than inside it.
 
 A tip handed straight to the cleaner in cash and recorded as **Paid straight to the cleaner** is settled from the start and never appears as owed.

@@ -298,12 +298,21 @@ export async function markTipsPaidAction(formData: FormData): Promise<void> {
   const { membership } = await getActionContext();
   if (!["owner", "admin"].includes(membership.role)) return;
 
+  const periodStart = String(formData.get("period_start") ?? "").trim();
+  const periodEnd = String(formData.get("period_end") ?? "").trim();
+  const periodError = await validatePeriodRange(periodStart, periodEnd);
+  if (periodError) throw new Error(`Invalid tip payout period: ${periodError}`);
+
   const raw = String(formData.get("membership_id") ?? "").trim();
   const admin = createSupabaseAdminClient();
 
   let q = admin
     .from("invoice_tips" as never)
-    .update({ paid_out_at: new Date().toISOString() } as never)
+    .update({
+      paid_out_at: new Date().toISOString(),
+      paid_period_start: periodStart,
+      paid_period_end: periodEnd,
+    } as never)
     .eq("organization_id" as never, membership.organization_id as never)
     .is("paid_out_at" as never, null as never);
 
@@ -324,7 +333,7 @@ export async function markTipsPaidAction(formData: FormData): Promise<void> {
   // record the handover read as a UI glitch. Surface the failure.
   if (settleErr) {
     console.error("[payroll] markTipsPaid failed:", settleErr.message);
-    return;
+    throw new Error("Couldn't record the tip payout.");
   }
 
   const rows = settled ?? [];
@@ -343,10 +352,67 @@ export async function markTipsPaidAction(formData: FormData): Promise<void> {
       tips_marked_paid: rows.length,
       total_cents: rows.reduce((s, r) => s + r.amount_cents, 0),
       membership_id: raw || null,
+      period_start: periodStart,
+      period_end: periodEnd,
     },
   });
 
   revalidatePath("/app/payroll", "page");
+  revalidatePath(`/app/payroll/periods/${periodStart}_${periodEnd}`, "page");
+}
+
+export async function assignPaidTipToPeriodAction(
+  formData: FormData,
+): Promise<void> {
+  const { membership } = await getActionContext();
+  if (!["owner", "admin"].includes(membership.role)) return;
+
+  const periodStart = String(formData.get("period_start") ?? "").trim();
+  const periodEnd = String(formData.get("period_end") ?? "").trim();
+  const periodError = await validatePeriodRange(periodStart, periodEnd);
+  if (periodError) throw new Error(`Invalid tip payout period: ${periodError}`);
+
+  const tipId = String(formData.get("tip_id") ?? "").trim();
+  if (!tipId) throw new Error("Missing tip id.");
+
+  const { data: assigned, error } = (await createSupabaseAdminClient()
+    .from("invoice_tips" as never)
+    .update({
+      paid_period_start: periodStart,
+      paid_period_end: periodEnd,
+    } as never)
+    .eq("id" as never, tipId as never)
+    .eq("organization_id" as never, membership.organization_id as never)
+    .not("paid_out_at" as never, "is" as never, null as never)
+    .is("paid_period_start" as never, null as never)
+    .is("paid_period_end" as never, null as never)
+    .eq("kept_by_business" as never, false as never)
+    .select("id, amount_cents")
+    .maybeSingle()) as unknown as {
+    data: { id: string; amount_cents: number } | null;
+    error: { message: string } | null;
+  };
+  if (error) {
+    console.error("[payroll] assignPaidTipToPeriod failed:", error.message);
+    throw new Error("Couldn't assign the paid tip to this period.");
+  }
+  if (!assigned) return;
+
+  await logAuditEvent({
+    membership,
+    action: "update",
+    entity: "settings",
+    entity_id: tipId,
+    after: {
+      paid_tip_assigned_to_period: true,
+      amount_cents: assigned.amount_cents,
+      period_start: periodStart,
+      period_end: periodEnd,
+    },
+  });
+
+  revalidatePath("/app/payroll", "page");
+  revalidatePath(`/app/payroll/periods/${periodStart}_${periodEnd}`, "page");
 }
 
 /**

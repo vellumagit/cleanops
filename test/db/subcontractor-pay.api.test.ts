@@ -239,9 +239,14 @@ describe.skipIf(!hasPostgrest)("payouts and bills on a subcontractor's page", { 
 });
 
 describe.skipIf(!hasPostgrest)("tips: to the cleaner, or kept", { timeout: 120_000 }, () => {
-  it("settles one cleaner's unpaid tips and nobody else's; keeps the unattributed ones, or an invoice's; only for an owner or admin", async () => {
-    const { markTipsPaidAction, keepTipsAction } = await import("@/app/app/payroll/actions");
+  it("records the payout period, assigns legacy paid tips explicitly, and keeps business tips out of the period", async () => {
+    const {
+      assignPaidTipToPeriodAction,
+      markTipsPaidAction,
+      keepTipsAction,
+    } = await import("@/app/app/payroll/actions");
     const c = await company();
+    const period = { period_start: "2026-11-16", period_end: "2026-11-30" };
     const client = await addClient(api.sql, c.org, "Hilda Daubner");
     const [inv] = await api.sql<{ id: string }>(
       "insert into public.invoices (organization_id, client_id, status, amount_cents) values ($1, $2, 'paid', 20000) returning id",
@@ -263,22 +268,72 @@ describe.skipIf(!hasPostgrest)("tips: to the cleaner, or kept", { timeout: 120_0
     const viraOld = await tip(c.vira, 500, inv.id, true);
     const olhas = await tip(c.olha, 800);
     const nobodys = await tip(null, 300);
+    const keptLegacy = await tip(c.olha, 600, inv.id, true);
+    await api.sql(
+      "update public.invoice_tips set kept_by_business = true where id = $1",
+      [keptLegacy],
+    );
     const onInvoice2 = await tip(c.olha, 400, inv2.id);
     const state = async (id: string) =>
-      (await api.sql<{ paid: string | null; kept: boolean | null }>(
-        "select paid_out_at::text as paid, kept_by_business as kept from public.invoice_tips where id = $1",
+      (await api.sql<{
+        paid: string | null;
+        kept: boolean | null;
+        period_start: string | null;
+        period_end: string | null;
+      }>(
+        `select paid_out_at::text as paid, kept_by_business as kept,
+                paid_period_start::text as period_start,
+                paid_period_end::text as period_end
+         from public.invoice_tips where id = $1`,
         [id],
       ))[0];
     const oldPaidAt = (await state(viraOld)).paid;
 
-    await as(c.manager, () => markTipsPaidAction(form({ membership_id: c.vira.membershipId })));
+    await expect(
+      as(c.owner, () =>
+        markTipsPaidAction(
+          form({
+            membership_id: c.vira.membershipId,
+            period_start: "2026-02-31",
+            period_end: "2026-03-15",
+          }),
+        ),
+      ),
+    ).rejects.toThrow("Invalid tip payout period");
     expect((await state(viraNew)).paid).toBeNull();
 
-    await as(c.owner, () => markTipsPaidAction(form({ membership_id: c.vira.membershipId })));
-    expect((await state(viraNew)).paid).not.toBeNull();
+    await as(c.manager, () =>
+      markTipsPaidAction(form({ membership_id: c.vira.membershipId, ...period })),
+    );
+    expect((await state(viraNew)).paid).toBeNull();
+
+    await as(c.owner, () =>
+      markTipsPaidAction(form({ membership_id: c.vira.membershipId, ...period })),
+    );
+    expect(await state(viraNew)).toMatchObject({
+      period_start: period.period_start,
+      period_end: period.period_end,
+    });
     expect((await state(viraOld)).paid).toBe(oldPaidAt);
+    expect((await state(viraOld)).period_start).toBeNull();
     expect((await state(olhas)).paid).toBeNull();
     expect((await state(nobodys)).paid).toBeNull();
+
+    await as(c.manager, () =>
+      assignPaidTipToPeriodAction(form({ tip_id: viraOld, ...period })),
+    );
+    expect((await state(viraOld)).period_start).toBeNull();
+    await as(c.owner, () =>
+      assignPaidTipToPeriodAction(form({ tip_id: viraOld, ...period })),
+    );
+    expect(await state(viraOld)).toMatchObject({
+      period_start: period.period_start,
+      period_end: period.period_end,
+    });
+    await as(c.owner, () =>
+      assignPaidTipToPeriodAction(form({ tip_id: keptLegacy, ...period })),
+    );
+    expect((await state(keptLegacy)).period_start).toBeNull();
 
     await as(c.owner, () => keepTipsAction(form({ membership_id: "" })));
     expect(await state(nobodys)).toMatchObject({ kept: true });

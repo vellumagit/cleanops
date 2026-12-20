@@ -1,6 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft, ChevronRight, Users, Wallet } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  HandCoins,
+  Users,
+  Wallet,
+} from "lucide-react";
 import { requireMembership } from "@/lib/auth";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { PageShell } from "@/components/page-shell";
@@ -13,8 +19,13 @@ import { periodContaining, type PaySchedule } from "@/lib/pay-schedule";
 import { periodHref } from "@/lib/pay-period";
 import { describeRateGaps, loadRateGaps } from "@/lib/pay-rate-gaps";
 import { memberDisplayName } from "@/lib/member-display";
+import { getTipsOwed } from "@/lib/invoice-tips";
 import type { AddonKind } from "@/lib/pay-addons";
 import { AddonsCard, type AddonListRow } from "./addons-card";
+import {
+  assignPaidTipToPeriodAction,
+  markTipsPaidAction,
+} from "../../actions";
 
 export const metadata = { title: "Pay period" };
 
@@ -142,6 +153,91 @@ export default async function PayPeriodPage({
   const payrollRun = payrollRuns?.[0] ?? null;
   const subRun = subRuns?.[0] ?? null;
 
+  const [paidTipsResult, legacyTipsResult, tipsOwed] = await Promise.all([
+    admin
+      .from("invoice_tips" as never)
+      .select(
+        "id, amount_cents, membership_id, membership:memberships ( display_name, profile:profiles ( full_name ) )",
+      )
+      .eq("organization_id" as never, membership.organization_id as never)
+      .eq("paid_period_start" as never, periodStart as never)
+      .eq("paid_period_end" as never, periodEnd as never)
+      .not("paid_out_at" as never, "is" as never, null as never)
+      .eq("kept_by_business" as never, false as never)
+      .order("paid_out_at" as never, { ascending: true } as never) as unknown as Promise<{
+      data: Array<{
+        id: string;
+        amount_cents: number;
+        membership_id: string | null;
+        membership: {
+          display_name: string | null;
+          profile: { full_name: string | null } | null;
+        } | null;
+      }> | null;
+      error: { message: string } | null;
+    }>,
+    admin
+      .from("invoice_tips" as never)
+      .select(
+        "id, amount_cents, paid_out_at, membership:memberships ( display_name, profile:profiles ( full_name ) )",
+      )
+      .eq("organization_id" as never, membership.organization_id as never)
+      .not("paid_out_at" as never, "is" as never, null as never)
+      .is("paid_period_start" as never, null as never)
+      .is("paid_period_end" as never, null as never)
+      .eq("kept_by_business" as never, false as never)
+      .order("paid_out_at" as never, { ascending: false } as never)
+      .limit(2000) as unknown as Promise<{
+      data: Array<{
+        id: string;
+        amount_cents: number;
+        paid_out_at: string;
+        membership: {
+          display_name: string | null;
+          profile: { full_name: string | null } | null;
+        } | null;
+      }> | null;
+      error: { message: string } | null;
+    }>,
+    getTipsOwed(membership.organization_id),
+  ]);
+  if (paidTipsResult.error) {
+    console.error(
+      "[payroll/period] could not load paid tips:",
+      paidTipsResult.error.message,
+    );
+    throw new Error("Could not load tips paid in this period.");
+  }
+  if (legacyTipsResult.error) {
+    console.error(
+      "[payroll/period] could not load unassigned paid tips:",
+      legacyTipsResult.error.message,
+    );
+    throw new Error("Could not load paid tips without a period.");
+  }
+
+  const paidTipByMember = new Map<
+    string | null,
+    { membershipId: string | null; name: string; amountCents: number; count: number }
+  >();
+  for (const tip of paidTipsResult.data ?? []) {
+    const key = tip.membership_id;
+    const row = paidTipByMember.get(key) ?? {
+      membershipId: key,
+      name: tip.membership ? memberDisplayName(tip.membership) : "Not yet assigned",
+      amountCents: 0,
+      count: 0,
+    };
+    row.amountCents += tip.amount_cents;
+    row.count += 1;
+    paidTipByMember.set(key, row);
+  }
+  const paidTipRows = [...paidTipByMember.values()].sort(
+    (a, b) => b.amountCents - a.amountCents || a.name.localeCompare(b.name),
+  );
+  const paidTipTotal = paidTipRows.reduce((sum, row) => sum + row.amountCents, 0);
+  const legacyTipRows = legacyTipsResult.data ?? [];
+
   // Hours nobody can price. A warning, so a failed read just goes without it.
   const rateGapWarning = describeRateGaps(
     await loadRateGaps(admin, membership.organization_id, periodStart, periodEnd, tz).catch((err) => {
@@ -202,6 +298,13 @@ export default async function PayPeriodPage({
     .map(([id, r]) => ({ id, ...r }))
     .sort((a, b) => b.cents - a.cents);
   const benchTotal = benchRows.reduce((s2, r) => s2 + r.cents, 0);
+  const paidDateLabel = (iso: string) =>
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: tz,
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    }).format(new Date(iso));
 
   const [{ data: payrollItems }, { data: subItems }] = await Promise.all([
     payrollRun
@@ -493,6 +596,163 @@ export default async function PayPeriodPage({
               their statement rather than the employee run only because the
               tax treatment differs. Same window, same page.
             </p>
+          </section>
+        )}
+        {(paidTipRows.length > 0 ||
+          tipsOwed.rows.length > 0 ||
+          legacyTipRows.length > 0) && (
+          <section className="rounded-xl border border-border bg-card">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
+              <h2 className="flex items-center gap-2 text-sm font-semibold">
+                <HandCoins className="h-4 w-4" />
+                Tips
+              </h2>
+              {paidTipRows.length > 0 && (
+                <span className="text-lg font-bold tabular-nums">
+                  {formatCurrencyCents(paidTipTotal, currency)}
+                </span>
+              )}
+            </div>
+            <p className="px-5 pt-3 text-xs text-muted-foreground">
+              Tips are shown separately and are not included in employee wages,
+              contractor statements, or their tax calculations.
+            </p>
+            {paidTipRows.length > 0 && (
+              <div>
+                <h3 className="px-5 pt-4 text-sm font-semibold">
+                  Paid in this period
+                </h3>
+                <ul className="divide-y divide-border/60">
+                  {paidTipRows.map((row) => (
+                    <li
+                      key={row.membershipId ?? "unattributed"}
+                      className="flex items-center justify-between gap-3 px-5 py-2.5 text-sm"
+                    >
+                      <span className="min-w-0 truncate font-medium">
+                        {row.name}
+                        <span className="ml-2 text-xs font-normal text-muted-foreground">
+                          {row.count} tip{row.count === 1 ? "" : "s"}
+                        </span>
+                      </span>
+                      <span className="shrink-0 font-semibold tabular-nums">
+                        {formatCurrencyCents(row.amountCents, currency)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {tipsOwed.rows.length > 0 && (
+              <div className="border-t border-border">
+                <h3 className="px-5 pt-4 text-sm font-semibold">
+                  Tips to pass on
+                </h3>
+                <p className="px-5 pt-1 text-xs text-muted-foreground">
+                  Marking a cleaner paid assigns all their outstanding tips to
+                  this period.
+                </p>
+                <ul className="divide-y divide-border/60">
+                  {tipsOwed.rows.map((row) => (
+                    <li
+                      key={row.membershipId ?? "unattributed"}
+                      className="flex items-center justify-between gap-3 px-5 py-2.5 text-sm"
+                    >
+                      <span className="min-w-0 truncate font-medium">
+                        {row.name}
+                      </span>
+                      <span className="flex shrink-0 items-center gap-3">
+                        <span className="font-semibold tabular-nums">
+                          {formatCurrencyCents(row.amountCents, currency)}
+                        </span>
+                        <form action={markTipsPaidAction}>
+                          <input
+                            type="hidden"
+                            name="membership_id"
+                            value={row.membershipId ?? ""}
+                          />
+                          <input
+                            type="hidden"
+                            name="period_start"
+                            value={periodStart}
+                          />
+                          <input
+                            type="hidden"
+                            name="period_end"
+                            value={periodEnd}
+                          />
+                          <button
+                            type="submit"
+                            className="rounded-md border border-border px-2 py-1 text-[11px] font-medium transition-colors hover:bg-muted"
+                          >
+                            Mark paid
+                          </button>
+                        </form>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {legacyTipRows.length > 0 && (
+              <div className="border-t border-border">
+                <h3 className="px-5 pt-4 text-sm font-semibold">
+                  Previously paid tips without a period
+                </h3>
+                <p className="px-5 pt-1 text-xs text-muted-foreground">
+                  These were settled before period tracking. Assign each tip
+                  explicitly; its paid date is not used to guess a period.
+                </p>
+                <ul className="divide-y divide-border/60">
+                  {legacyTipRows.map((tip) => (
+                    <li
+                      key={tip.id}
+                      className="flex flex-wrap items-center justify-between gap-3 px-5 py-2.5 text-sm"
+                    >
+                      <span className="min-w-0">
+                        <span className="font-medium">
+                          {tip.membership
+                            ? memberDisplayName(tip.membership)
+                            : "Not yet assigned"}
+                        </span>
+                        <span className="ml-2 text-xs text-muted-foreground">
+                          Paid {paidDateLabel(tip.paid_out_at)}
+                        </span>
+                      </span>
+                      <span className="flex shrink-0 items-center gap-3">
+                        <span className="font-semibold tabular-nums">
+                          {formatCurrencyCents(tip.amount_cents, currency)}
+                        </span>
+                        <form action={assignPaidTipToPeriodAction}>
+                          <input
+                            type="hidden"
+                            name="tip_id"
+                            value={tip.id}
+                          />
+                          <input
+                            type="hidden"
+                            name="period_start"
+                            value={periodStart}
+                          />
+                          <input
+                            type="hidden"
+                            name="period_end"
+                            value={periodEnd}
+                          />
+                          <button
+                            type="submit"
+                            className="rounded-md border border-border px-2 py-1 text-[11px] font-medium transition-colors hover:bg-muted"
+                          >
+                            Assign to this period
+                          </button>
+                        </form>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </section>
         )}
         {addonsReadable && (contractorPeople.length > 0 || addonRows.length > 0) && (

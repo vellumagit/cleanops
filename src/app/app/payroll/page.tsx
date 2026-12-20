@@ -256,6 +256,11 @@ export default async function PayrollPage() {
     if (suggestedStart > today) suggestedStart = today;
     suggestedEnd = today;
   }
+  const activeSubRun = subStatementRuns.find((r) => r.status !== "paid") ?? null;
+  const tipPeriodStart =
+    currentRun?.period_start ?? activeSubRun?.period_start ?? suggestedStart;
+  const tipPeriodEnd =
+    currentRun?.period_end ?? activeSubRun?.period_end ?? suggestedEnd;
 
   // ── The unpaid bucket (Square's mental model) ─────────────────────────
   // Employee hours waiting INSIDE the suggested window — the same org-local
@@ -737,6 +742,10 @@ export default async function PayrollPage() {
                 out.
               </span>
             </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Mark paid assigns these tips to {shortDate(tipPeriodStart)} –{" "}
+              {shortDate(tipPeriodEnd)}.
+            </p>
             <ul className="mt-3 space-y-1.5">
               {tipsOwed.rows.map((r) => (
                 <li
@@ -761,6 +770,16 @@ export default async function PayrollPage() {
                         type="hidden"
                         name="membership_id"
                         value={r.membershipId ?? ""}
+                      />
+                      <input
+                        type="hidden"
+                        name="period_start"
+                        value={tipPeriodStart}
+                      />
+                      <input
+                        type="hidden"
+                        name="period_end"
+                        value={tipPeriodEnd}
                       />
                       <button
                         type="submit"
