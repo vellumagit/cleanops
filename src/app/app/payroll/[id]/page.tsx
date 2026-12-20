@@ -35,7 +35,7 @@ export default async function PayrollRunDetailPage({
   const { data: runRaw } = (await admin
     .from("payroll_runs" as never)
     .select(
-      "id, organization_id, period_start, period_end, status, total_cents, notes, finalized_at, paid_at, created_at, sage_journal_id" as never,
+      "id, organization_id, period_start, period_end, status, total_cents, notes, finalized_at, paid_at, created_at, sage_journal_id, needs_reprepare" as never,
     )
     .eq("id" as never, id as never)
     .maybeSingle()) as unknown as {
@@ -45,6 +45,7 @@ export default async function PayrollRunDetailPage({
       period_start: string;
       period_end: string;
       status: "draft" | "finalized" | "paid";
+      needs_reprepare: boolean;
       total_cents: number;
       notes: string | null;
       finalized_at: string | null;
@@ -125,6 +126,16 @@ export default async function PayrollRunDetailPage({
       }
     >
       <div className="mb-6 rounded-lg border border-border bg-card p-5">
+        {run.status === "draft" && run.needs_reprepare && (
+          <p
+            role="alert"
+            className="mb-4 rounded-md border border-amber-300/60 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-900/40 dark:bg-amber-950/20 dark:text-amber-200"
+          >
+            A pay-rate change affected shifts in this draft. Its saved amounts
+            are unchanged. Delete this draft and prepare the period again before
+            finalizing.
+          </p>
+        )}
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
           <div>
             <div className="text-xs text-muted-foreground">Employees</div>
@@ -256,7 +267,7 @@ export default async function PayrollRunDetailPage({
 
       {/* Actions */}
       <div className="mt-6 flex flex-wrap items-center gap-2">
-        {run.status === "draft" && (
+        {run.status === "draft" && !run.needs_reprepare && (
           <form action={finalizePayrollRunAction}>
             <input type="hidden" name="id" value={run.id} />
             <SubmitButton

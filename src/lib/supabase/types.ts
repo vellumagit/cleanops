@@ -3132,6 +3132,7 @@ export type Database = {
           created_by: string | null
           finalized_at: string | null
           id: string
+          needs_reprepare: boolean
           notes: string | null
           organization_id: string
           paid_at: string | null
@@ -3146,6 +3147,7 @@ export type Database = {
           created_by?: string | null
           finalized_at?: string | null
           id?: string
+          needs_reprepare?: boolean
           notes?: string | null
           organization_id: string
           paid_at?: string | null
@@ -3160,6 +3162,7 @@ export type Database = {
           created_by?: string | null
           finalized_at?: string | null
           id?: string
+          needs_reprepare?: boolean
           notes?: string | null
           organization_id?: string
           paid_at?: string | null

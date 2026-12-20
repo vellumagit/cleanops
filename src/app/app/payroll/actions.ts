@@ -102,9 +102,11 @@ export async function finalizePayrollRunAction(formData: FormData) {
   const { membership, supabase } = await getActionContext();
   if (!["owner", "admin"].includes(membership.role)) return;
 
-  // Only a draft can be finalized — and the claim is CHECKED, so a
+  // Only a current draft can be finalized — and the claim is CHECKED, so a
   // replayed/forged POST that matches nothing doesn't write a phantom
   // "finalized" transition into the audit trail of a financial record.
+  // A rate change can invalidate a draft's saved amount, which requires
+  // deleting and preparing it again before this transition is allowed.
   const { data: claimed } = (await supabase
     .from("payroll_runs")
     .update({
@@ -114,6 +116,7 @@ export async function finalizePayrollRunAction(formData: FormData) {
     .eq("id", id)
     .eq("organization_id", membership.organization_id)
     .eq("status", "draft")
+    .eq("needs_reprepare", false)
     .select("id")) as unknown as { data: Array<{ id: string }> | null };
   if (!claimed || claimed.length === 0) return;
 

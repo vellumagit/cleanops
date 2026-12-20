@@ -13,7 +13,13 @@ const shift = (over: Partial<RateShift> & { id: string }): RateShift => ({
 describe("planRateChange", () => {
   it("unpaid shifts at another rate are re-priced; ones already at the new rate are left", () => {
     const plan = planRateChange([shift({ id: "a" }), shift({ id: "b", pay_rate_cents_snapshot: 1800 })], 1800);
-    expect(plan).toEqual({ repriceIds: ["a"], onRuns: 0, owedCents: 0 });
+    expect(plan).toEqual({
+      repriceIds: ["a"],
+      draftRepriceIds: [],
+      draftRunCount: 0,
+      onRuns: 0,
+      owedCents: 0,
+    });
   });
 
   it("a shift with no frozen rate takes the new one", () => {
@@ -38,6 +44,23 @@ describe("planRateChange", () => {
     expect(plan.owedCents).toBe(450);
   });
 
+  it("draft payroll shifts are prepared for re-running, without counting their unchanged draft amounts as owed", () => {
+    const plan = planRateChange(
+      [
+        shift({ id: "a", payroll_run_id: "draft", payroll_run_status: "draft" }),
+        shift({ id: "b", payroll_run_id: "draft", payroll_run_status: "draft" }),
+      ],
+      2200,
+    );
+    expect(plan).toMatchObject({
+      repriceIds: [],
+      draftRepriceIds: ["a", "b"],
+      draftRunCount: 1,
+      onRuns: 0,
+      owedCents: 0,
+    });
+  });
+
   it("a cut counts what it would take off", () => {
     const plan = planRateChange([shift({ id: "p", payroll_run_id: "run", pay_rate_cents_snapshot: 1800 })], 1700);
     expect(plan.owedCents).toBe(-300);
@@ -46,20 +69,70 @@ describe("planRateChange", () => {
 
 describe("rateChangeNotice", () => {
   it("says nothing when nothing was reached", () => {
-    expect(rateChangeNotice({ repriceIds: [], onRuns: 0, owedCents: 0 }, "Vira", 1800)).toBeNull();
+    expect(
+      rateChangeNotice(
+        {
+          repriceIds: [],
+          draftRepriceIds: [],
+          draftRunCount: 0,
+          onRuns: 0,
+          owedCents: 0,
+        },
+        "Vira",
+        1800,
+      ),
+    ).toBeNull();
   });
 
   it("names the person, the count and the rate", () => {
-    expect(rateChangeNotice({ repriceIds: ["a", "b"], onRuns: 0, owedCents: 0 }, "Vira Karpynska", 1800)).toBe(
+    expect(
+      rateChangeNotice(
+        {
+          repriceIds: ["a", "b"],
+          draftRepriceIds: [],
+          draftRunCount: 0,
+          onRuns: 0,
+          owedCents: 0,
+        },
+        "Vira Karpynska",
+        1800,
+      ),
+    ).toBe(
       "2 unpaid shifts for Vira Karpynska are now at $18.00/hr.",
     );
   });
 
-  it("says what was left on a pay run and what it would add", () => {
-    const text = rateChangeNotice({ repriceIds: [], onRuns: 1, owedCents: 300 }, "Vira", 1800);
-    expect(text).toContain("1 shift is already on a pay run and was not changed.");
+  it("leaves finalized or contractor runs unchanged and says what the new rate would add", () => {
+    const text = rateChangeNotice(
+      {
+        repriceIds: [],
+        draftRepriceIds: [],
+        draftRunCount: 0,
+        onRuns: 1,
+        owedCents: 300,
+      },
+      "Vira",
+      1800,
+    );
+    expect(text).toContain("1 shift is already on a finalized or contractor pay run and was not changed.");
     expect(text).toContain("would add $3.00");
-    expect(text).toContain("delete it and prepare it again");
+  });
+
+  it("tells the owner draft totals are unchanged and must be deleted and prepared again", () => {
+    const text = rateChangeNotice(
+      {
+        repriceIds: [],
+        draftRepriceIds: ["a"],
+        draftRunCount: 1,
+        onRuns: 0,
+        owedCents: 0,
+      },
+      "Vira",
+      2200,
+    );
+    expect(text).toContain("1 shift for Vira on 1 draft pay run");
+    expect(text).toContain("draft amounts are unchanged");
+    expect(text).toContain("delete the draft and prepare again");
   });
 });
 

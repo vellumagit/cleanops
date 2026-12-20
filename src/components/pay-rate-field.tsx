@@ -10,8 +10,10 @@ import { Label } from "@/components/ui/label";
  * A shift freezes the rate at clock-in, so a new rate used to reach only
  * shifts worked after the save (src/lib/pay-rate-change.ts). Once the number
  * in the box differs from the saved one this asks when it starts: from now,
- * or from a date. A past date re-prices unpaid shifts from that date; a
- * future date schedules the change for that day.
+ * or from a date. A past date re-prices unpaid shifts from that date. Affected
+ * draft payroll runs keep their saved amounts and must be deleted and prepared
+ * again; finalized and paid runs are never changed. A future date schedules
+ * the change for that day.
  * A lower rate has to be ticked on purpose: on 2026-10-24 someone's rate
  * went from $18 to $17 with nothing asking, and three weeks of shifts were
  * worked at it before anyone noticed.
@@ -86,8 +88,11 @@ export function PayRateField({
             <span>
               From a date
               <span className="block text-xs text-muted-foreground">
-                A past date re-prices unpaid shifts from that day (shifts already on a pay run are not changed). A
-                future date schedules the change: the rate stays as it is until that day.
+                A past date re-prices unpaid shifts from that day. If a draft
+                run includes them, its saved amount stays unchanged and you
+                must delete and prepare it again. Finalized or paid runs are
+                never changed. A future date schedules the change: the rate
+                stays as it is until that day.
               </span>
             </span>
           </label>

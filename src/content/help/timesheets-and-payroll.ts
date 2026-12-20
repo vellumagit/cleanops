@@ -23,7 +23,7 @@ On **Employees**, each person has an engagement (employee or subcontractor, whic
 When you change someone's rate, Sollos asks **When does the new rate start?**
 
 - **From now**: shifts already worked keep the old rate.
-- **From a date**: a past date re-prices that person's unpaid shifts from that day; shifts already in a pay period are never changed. A future date schedules the change, and the rate stays as it is until that day.
+- **From a date**: a past date re-prices that person's unpaid shifts from that day. A draft run's saved amounts stay unchanged, but it is flagged: delete and prepare it again to apply the new rate. Finalized or paid runs are never changed. A future date schedules the change, and the rate stays as it is until that day.
 
 Lowering a rate has to be confirmed with a tick. Each change is listed under **Pay rate history** on the person's page. See [Employees](help:employees).
 

@@ -694,7 +694,7 @@ export async function updateMemberAction(
       return {
         errors: {
           pay_rate:
-            "The new rate is saved, but the shifts from the start date could not be re-priced. Nothing else was changed. Tell support before running payroll.",
+            "The new rate is saved, but some affected shifts or draft runs could not be updated. Don't finalize any affected draft period until this is resolved; retry or tell support.",
         },
       };
     }

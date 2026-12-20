@@ -136,13 +136,13 @@ describe.skipIf(!hasPostgrest)("a pay rate change that starts on a date", () => 
     expect(await history(c)).toHaveLength(1);
   });
 
-  it("a shift already on a pay run is not touched, and the save says what it would add", async () => {
+  it("a shift on a finalized pay run is not touched, and the save says what it would add", async () => {
     const c = await company();
     const paid = await shift(c, 5);
     const unpaid = await shift(c, 4);
     const [run] = await api.sql<{ id: string }>(
       `insert into public.payroll_runs (organization_id, period_start, period_end, status)
-       values ($1, $2::date, $3::date, 'draft') returning id`,
+       values ($1, $2::date, $3::date, 'finalized') returning id`,
       [c.org, ymd(10), ymd(1)],
     );
     await api.sql("update public.time_entries set payroll_run_id = $2 where id = $1", [paid, run.id]);
@@ -152,9 +152,119 @@ describe.skipIf(!hasPostgrest)("a pay rate change that starts on a date", () => 
     expect(await frozen(paid)).toBe(1700);
     expect(await frozen(unpaid)).toBe(1800);
     expect(res.notice).toContain("1 unpaid shift for Vira Karpynska is now at $18.00/hr.");
-    expect(res.notice).toContain("1 shift is already on a pay run and was not changed.");
+    expect(res.notice).toContain(
+      "1 shift is already on a finalized or contractor pay run and was not changed.",
+    );
     expect(res.notice).toContain("would add $3.00");
     expect((await history(c))[0]).toMatchObject({ shifts_repriced: 1, shifts_on_runs: 1, owed_cents: 300 });
+  });
+
+  it("keeps a draft's saved amount, flags it, and re-preparing after deletion uses the backdated rate", async () => {
+    const c = await company(1800);
+    await api.sql(
+      "update public.memberships set engagement = 'employee' where id = $1",
+      [c.vira.membershipId],
+    );
+    const periodStart = ymd(10);
+    const periodEnd = ymd(0);
+    const entryId = await shift(c, 10, 1800);
+    const { createPayrollRunForOrg } = await import("@/lib/payroll-run-create");
+    const first = await createPayrollRunForOrg({
+      organizationId: c.org,
+      createdByMembershipId: c.owner.membershipId,
+      periodStart,
+      periodEnd,
+    });
+    expect(first).toMatchObject({ ok: true, totalCents: 5400 });
+    if (!first.ok) throw new Error(first.error);
+
+    const [originalItem] = await api.sql<{
+      regular_pay_cents: number;
+      total_cents: number;
+    }>(
+      "select regular_pay_cents, total_cents from public.payroll_items where payroll_run_id = $1",
+      [first.id],
+    );
+    expect(originalItem).toEqual({ regular_pay_cents: 5400, total_cents: 5400 });
+
+    const changed = await save(c, {
+      pay_rate: "22.00",
+      pay_rate_from_mode: "date",
+      pay_rate_from: periodStart,
+    });
+    expect(changed.errors, api.log()).toBeUndefined();
+    expect(changed.notice).toContain("draft amounts are unchanged");
+    expect(await frozen(entryId)).toBe(2200);
+
+    const [flaggedRun] = await api.sql<{
+      status: string;
+      total_cents: number;
+      needs_reprepare: boolean;
+    }>(
+      "select status, total_cents, needs_reprepare from public.payroll_runs where id = $1",
+      [first.id],
+    );
+    expect(flaggedRun).toEqual({
+      status: "draft",
+      total_cents: 5400,
+      needs_reprepare: true,
+    });
+    const [unchangedItem] = await api.sql<{
+      regular_pay_cents: number;
+      total_cents: number;
+    }>(
+      "select regular_pay_cents, total_cents from public.payroll_items where payroll_run_id = $1",
+      [first.id],
+    );
+    expect(unchangedItem).toEqual(originalItem);
+
+    const { deletePayrollRunAction, finalizePayrollRunAction } = await import(
+      "@/app/app/payroll/actions"
+    );
+    const actAsOwner = async (action: () => Promise<unknown>) => {
+      request.cookies = api.sessionCookies(c.owner.userId);
+      try {
+        return await action();
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        if (message.startsWith("redirected to ")) return message;
+        throw err;
+      } finally {
+        await settle();
+      }
+    };
+    const form = (fields: Record<string, string>) => {
+      const data = new FormData();
+      for (const [key, value] of Object.entries(fields)) data.set(key, value);
+      return data;
+    };
+
+    await actAsOwner(() => finalizePayrollRunAction(form({ id: first.id })));
+    const [stillDraft] = await api.sql<{ status: string }>(
+      "select status from public.payroll_runs where id = $1",
+      [first.id],
+    );
+    expect(stillDraft.status).toBe("draft");
+
+    await actAsOwner(() => deletePayrollRunAction(form({ id: first.id })));
+    expect(await frozen(entryId)).toBe(2200);
+
+    const reprepared = await createPayrollRunForOrg({
+      organizationId: c.org,
+      createdByMembershipId: c.owner.membershipId,
+      periodStart,
+      periodEnd,
+    });
+    expect(reprepared).toMatchObject({ ok: true, totalCents: 6600 });
+    if (!reprepared.ok) throw new Error(reprepared.error);
+    const [repricedItem] = await api.sql<{
+      regular_pay_cents: number;
+      total_cents: number;
+    }>(
+      "select regular_pay_cents, total_cents from public.payroll_items where payroll_run_id = $1",
+      [reprepared.id],
+    );
+    expect(repricedItem).toEqual({ regular_pay_cents: 6600, total_cents: 6600 });
   });
 
   it("a lower rate is refused until it is ticked on purpose, and nothing is written", async () => {
