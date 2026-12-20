@@ -1850,13 +1850,16 @@ export async function syncContractorStatementToSage(
 
   const { data: items } = (await admin
     .from("subcontractor_pay_items" as never)
-    .select("id, membership_id, payee_name, minutes, total_cents, sage_purchase_invoice_id, sage_payment_id")
+    .select("id, membership_id, payee_name, minutes, subtotal_cents, tax_rate_bps, tax_cents, total_cents, sage_purchase_invoice_id, sage_payment_id")
     .eq("run_id" as never, runId as never)) as unknown as {
     data: Array<{
       id: string;
       membership_id: string;
       payee_name: string;
       minutes: number;
+      subtotal_cents: number;
+      tax_rate_bps: number | null;
+      tax_cents: number;
       total_cents: number;
       sage_purchase_invoice_id: string | null;
       sage_payment_id: string | null;
@@ -1874,21 +1877,34 @@ export async function syncContractorStatementToSage(
     const { zonedYmd } = await import("@/lib/wall-clock");
     const orgTz = await getOrgTimezone(orgId);
     const billDate = run.period_end;
-    const noTaxRateId = await getNoTaxRateId(conn, billDate);
-    if (!noTaxRateId) {
-      return fail(
-        "Sage has no zero-rate tax code to put on contractor bills. Add one (Settings → Sales tax), then sync again.",
-        true,
-      );
-    }
 
     // Bills first.
     for (const it of lines) {
       if (it.sage_purchase_invoice_id) continue;
+      const taxed = Boolean(it.tax_rate_bps && it.tax_rate_bps > 0);
+      const taxRate = taxed
+        ? await getTaxRateIdForBps(conn, it.tax_rate_bps, billDate)
+        : { id: null, available: [] };
+      if (taxed && !taxRate.id) {
+        return fail(
+          `Sage has no tax rate matching ${((it.tax_rate_bps ?? 0) / 100).toFixed(2)}%. ` +
+            (taxRate.available.length
+              ? `Sage currently has: ${taxRate.available.join(", ")}. `
+              : "") +
+            "Create a matching rate in Sage (Settings → Tax Rates), then try again.",
+          true,
+        );
+      }
+      const taxRateId = taxed ? taxRate.id : await getNoTaxRateId(conn, billDate);
+      if (!taxRateId) {
+        return fail(
+          "Sage has no zero-rate tax code to put on an untaxed contractor bill. Check Settings → Tax Rates in Sage.",
+          true,
+        );
+      }
       const contact = await pushContractorToSage(it.membership_id);
       if (!contact.id) return fail(contact.error ?? "Couldn't create the supplier.", contact.permanent ?? false);
       const hours = Math.round((it.minutes / 60) * 100) / 100;
-      const amount = it.total_cents / 100;
       const bill = await sageFetch<SagePurchaseInvoice>(orgId, "/purchase_invoices", {
         method: "POST",
         body: JSON.stringify({
@@ -1901,10 +1917,11 @@ export async function syncContractorStatementToSage(
               {
                 description: `Contract cleaning ${run.period_start} to ${run.period_end} · ${hours}h`.slice(0, 200),
                 quantity: 1,
-                unit_price: amount,
+                unit_price: it.subtotal_cents / 100,
                 ledger_account_id: accounts.contractor,
-                tax_rate_id: noTaxRateId,
-                tax_amount: 0,
+                tax_rate_id: taxRateId,
+                tax_amount: it.tax_cents / 100,
+                currency_tax_amount: it.tax_cents / 100,
               },
             ],
           },

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  applyStatementTax,
   groupEntriesForRun,
   runTotalCents,
   type RunnableEntry,
@@ -120,5 +121,57 @@ describe("runTotalCents", () => {
       ]),
     );
     expect(runTotalCents(items)).toBe(6000 + 3000);
+  });
+});
+
+describe("applyStatementTax", () => {
+  const item = {
+    membershipId: "olha",
+    minutes: 60,
+    entryCount: 1,
+    totalCents: 1_999,
+    entryIds: ["a"],
+  };
+
+  it("adds registered contractor tax to the frozen amount due", () => {
+    const taxed = applyStatementTax(item, {
+      registered: true,
+      rateBps: 500,
+      label: "GST",
+    });
+    expect(taxed).toMatchObject({
+      subtotalCents: 1_999,
+      taxRateBps: 500,
+      taxLabel: "GST",
+      taxCents: 100,
+      totalCents: 2_099,
+    });
+    expect(runTotalCents([taxed])).toBe(2_099);
+  });
+
+  it("leaves unregistered contractor amounts untaxed", () => {
+    expect(
+      applyStatementTax(item, {
+        registered: false,
+        rateBps: 500,
+        label: "GST",
+      }),
+    ).toMatchObject({
+      subtotalCents: 1_999,
+      taxRateBps: null,
+      taxLabel: null,
+      taxCents: 0,
+      totalCents: 1_999,
+    });
+  });
+
+  it("requires a configured positive rate before taxing a registered contractor", () => {
+    expect(() =>
+      applyStatementTax(item, {
+        registered: true,
+        rateBps: null,
+        label: "GST",
+      }),
+    ).toThrow("A positive default tax rate is required");
   });
 });

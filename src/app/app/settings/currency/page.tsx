@@ -84,8 +84,9 @@ export default async function CurrencySettingsPage() {
         <section className="border-t border-border pt-8">
           <h2 className="text-sm font-semibold">Default tax</h2>
           <p className="mb-4 mt-0.5 text-xs text-muted-foreground">
-            Pre-fill this on every new invoice. Each invoice still has its
-            own toggle if you need to issue one without tax.
+            Pre-fill this on new client invoices and apply it to new contractor
+            statements for people manually marked GST-registered. Existing
+            invoices and statements keep their saved tax amounts.
           </p>
           <TaxForm
             currentRatePercent={taxRateBpsToPercentString(taxDefaults.rateBps)}

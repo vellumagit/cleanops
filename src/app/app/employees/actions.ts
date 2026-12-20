@@ -333,6 +333,7 @@ export type UpdateMemberState = {
       | "address"
       | "notes"
       | "accommodations"
+      | "gst_registered"
       | "exit_reason"
       | "_form",
       string
@@ -426,6 +427,23 @@ export async function updateMemberAction(
         _form: "Couldn't find this employee in your organization. Try refreshing the page.",
       },
     };
+  }
+
+  let priorGstRegistered: boolean | null = null;
+  if (formData.has("gst_registered_present")) {
+    const { data: taxData, error: taxDataError } = (await adminForBefore
+      .from("membership_admin_data" as never)
+      .select("gst_registered")
+      .eq("membership_id" as never, memberId as never)
+      .eq("organization_id" as never, membership.organization_id as never)
+      .maybeSingle()) as unknown as {
+      data: { gst_registered: boolean | null } | null;
+      error: { message: string } | null;
+    };
+    if (taxDataError) {
+      return { errors: { _form: `Couldn't read the contractor tax setting: ${taxDataError.message}` } };
+    }
+    priorGstRegistered = taxData?.gst_registered ?? false;
   }
 
   // PRIVILEGE-ESCALATION GUARD: only an OWNER may create or modify owners.
@@ -579,6 +597,13 @@ export async function updateMemberAction(
   if (formData.has("notes")) adminDataPayload.notes = parsed.data.notes;
   if (formData.has("accommodations"))
     adminDataPayload.accommodations = parsed.data.accommodations;
+  if (formData.has("gst_registered_present")) {
+    const gstRegistered = formData.get("gst_registered");
+    if (gstRegistered !== null && gstRegistered !== "1") {
+      return { errors: { gst_registered: "Invalid GST registration value." } };
+    }
+    adminDataPayload.gst_registered = gstRegistered === "1";
+  }
 
   // The exit record. Each deactivation carries its own date and reason:
   // stamping on the active→disabled transition (an absent reason CLEARS the
@@ -701,7 +726,7 @@ export async function updateMemberAction(
   }
 
   if (Object.keys(adminDataPayload).length > 0) {
-    await (admin
+    const { error } = await (admin
       .from("membership_admin_data" as never)
       .upsert(
         {
@@ -711,7 +736,8 @@ export async function updateMemberAction(
           updated_at: new Date().toISOString(),
         } as never,
         { onConflict: "membership_id" },
-      ) as unknown as Promise<unknown>);
+      ) as unknown as Promise<{ error: { message: string } | null }>);
+    if (error) return { errors: { _form: error.message } };
   }
 
   const action = parsed.data.status === "disabled" ? "deactivate" : "update";
@@ -755,7 +781,10 @@ export async function updateMemberAction(
     action,
     entity: "membership",
     entity_id: memberId,
-    before: before ?? null,
+    before: {
+      ...before,
+      ...(priorGstRegistered !== null ? { gst_registered: priorGstRegistered } : {}),
+    },
     after: {
       ...updatePayload,
       ...adminDataPayload,

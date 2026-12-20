@@ -35,6 +35,7 @@ export type EmployeeEditDefaults = {
   role: "owner" | "admin" | "manager" | "employee";
   engagement: string | null;
   pay_rate_cents: number | null;
+  gst_registered: boolean;
   status: "active" | "invited" | "disabled";
   /** Why they were deactivated — admin-only, shown/edited only when disabled. */
   exit_reason: string | null;
@@ -200,6 +201,29 @@ export function EmployeeEditForm({
             initialCents={defaults.pay_rate_cents}
             error={state.errors?.pay_rate}
           />
+
+          <FormField
+            label="GST registered"
+            htmlFor="gst_registered"
+            error={state.errors?.gst_registered}
+          >
+            <label className="flex items-start gap-2 text-sm">
+              <input
+                id="gst_registered"
+                name="gst_registered"
+                type="checkbox"
+                value="1"
+                defaultChecked={defaults.gst_registered}
+                className="mt-0.5 h-4 w-4 rounded border-input"
+              />
+              <span>
+                Apply the organization&apos;s default tax rate to new contractor
+                statements for this person. Registration is set manually; it
+                isn&apos;t inferred from CleanOps earnings.
+              </span>
+            </label>
+            <input type="hidden" name="gst_registered_present" value="1" />
+          </FormField>
 
           {!isSelf && (
             <FormField label="Status" htmlFor="status" error={state.errors?.status}>

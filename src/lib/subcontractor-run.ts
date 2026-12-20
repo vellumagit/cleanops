@@ -13,6 +13,7 @@
  */
 
 import { resolvePayRate } from "@/lib/pay-rate";
+import { computeTax } from "@/lib/invoice-tax";
 
 export type RunnableEntry = {
   id: string;
@@ -30,6 +31,49 @@ export type RunItemDraft = {
   /** Every entry consumed by this item — the ids that get stamped. */
   entryIds: string[];
 };
+
+export type StatementTaxSettings = {
+  registered: boolean;
+  rateBps: number | null;
+  label: string | null;
+};
+
+export type TaxedRunItem = RunItemDraft & {
+  subtotalCents: number;
+  taxRateBps: number | null;
+  taxLabel: string | null;
+  taxCents: number;
+};
+
+/** Freeze the registered contractor's tax and payable total on a new statement. */
+export function applyStatementTax(
+  item: RunItemDraft,
+  settings: StatementTaxSettings,
+): TaxedRunItem {
+  const subtotalCents = item.totalCents;
+  if (!settings.registered || subtotalCents <= 0) {
+    return {
+      ...item,
+      subtotalCents,
+      taxRateBps: null,
+      taxLabel: null,
+      taxCents: 0,
+    };
+  }
+  if (settings.rateBps == null || settings.rateBps <= 0) {
+    throw new Error("A positive default tax rate is required for GST-registered contractors.");
+  }
+
+  const breakdown = computeTax(subtotalCents, { rateBps: settings.rateBps });
+  return {
+    ...item,
+    totalCents: breakdown.totalCents,
+    subtotalCents,
+    taxRateBps: breakdown.rateBps,
+    taxLabel: settings.label?.trim() || "GST",
+    taxCents: breakdown.taxAmountCents ?? 0,
+  };
+}
 
 /**
  * Group priceable entries per subcontractor.

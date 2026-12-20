@@ -10,6 +10,7 @@
 import "server-only";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type RGB } from "pdf-lib";
 import { formatCurrencyCents } from "@/lib/format";
+import { formatTaxRate } from "@/lib/invoice-tax";
 import type { PayInvoice } from "@/lib/pay-invoice";
 
 function hexToRgb(hex?: string | null): RGB {
@@ -148,8 +149,16 @@ export async function renderPayInvoicePdf(inv: PayInvoice): Promise<Buffer> {
   text("Total hours", LABEL_X, 9, font, muted);
   textR(inv.totalHours.toFixed(2), AMT_R, 9, font, ink);
   y -= 16;
-  text("Tax", LABEL_X, 9, font, muted);
-  textR("None charged", AMT_R, 9, font, ink);
+  text("Subtotal", LABEL_X, 9, font, muted);
+  textR(formatCurrencyCents(inv.subtotalCents, inv.currency), AMT_R, 9, font, ink);
+  y -= 16;
+  if (inv.taxRateBps != null) {
+    text(`${inv.taxLabel ?? "Tax"} (${formatTaxRate(inv.taxRateBps)})`, LABEL_X, 9, font, muted);
+    textR(formatCurrencyCents(inv.taxAmountCents, inv.currency), AMT_R, 9, font, ink);
+  } else {
+    text("Tax", LABEL_X, 9, font, muted);
+    textR("None charged", AMT_R, 9, font, ink);
+  }
   y -= 12;
   page.drawLine({ start: { x: LABEL_X, y: y + 5 }, end: { x: AMT_R, y: y + 5 }, thickness: 0.5, color: rule });
   y -= 10;
@@ -168,7 +177,9 @@ export async function renderPayInvoicePdf(inv: PayInvoice): Promise<Buffer> {
   // ── What this paper is, in plain words ──
   const notes = [
     `Prepared from ${inv.companyName}'s time records in Sollos, for the records of both parties.`,
-    "No sales tax is charged and no deductions are shown on this invoice.",
+    inv.taxRateBps == null
+      ? "No sales tax is charged and no deductions are shown on this invoice."
+      : `${inv.taxLabel ?? "Tax"} is included in the total; no deductions are shown on this invoice.`,
     "It is not a T4, a T4A or a statement of deductions.",
   ];
   for (const n of notes) {

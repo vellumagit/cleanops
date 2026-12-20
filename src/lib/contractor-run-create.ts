@@ -5,7 +5,13 @@ import { runFailClosed } from "@/lib/supabase/query-guard";
 import { getOrgTimezone } from "@/lib/org-timezone";
 import { zonedDayStartUtc, zonedMidnightUtc } from "@/lib/wall-clock";
 import { memberDisplayName } from "@/lib/member-display";
-import { groupEntriesForRun, runTotalCents, type RunItemDraft } from "@/lib/subcontractor-run";
+import {
+  applyStatementTax,
+  groupEntriesForRun,
+  runTotalCents,
+  type RunItemDraft,
+  type TaxedRunItem,
+} from "@/lib/subcontractor-run";
 import { totalAddons, type AddonRow } from "@/lib/pay-addons";
 
 /**
@@ -196,12 +202,71 @@ async function createContractorRunForOrgImpl(opts: CreateStatementOpts): Promise
     item.addonIds.push(...t.ids);
     byMember.set(memberId, item);
   }
-  const items = [...byMember.values()].sort((a, b) => b.totalCents - a.totalCents);
-  if (items.length === 0) {
+  const netItems = [...byMember.values()].sort((a, b) => b.totalCents - a.totalCents);
+  if (netItems.length === 0) {
     return {
       ok: false,
       nothing: true,
       error: "No unpaid subcontractor hours in this period.",
+    };
+  }
+
+  const membershipIds = netItems.map((item) => item.membershipId);
+  const { data: adminRows, error: adminRowsError } = (await admin
+    .from("membership_admin_data" as never)
+    .select("membership_id, gst_registered")
+    .eq("organization_id" as never, organizationId as never)
+    .in("membership_id" as never, membershipIds as never)) as unknown as {
+    data: Array<{ membership_id: string; gst_registered: boolean }> | null;
+    error: { message: string } | null;
+  };
+  if (adminRowsError) {
+    return { ok: false, error: `Could not read contractor tax settings: ${adminRowsError.message}` };
+  }
+  const registeredIds = new Set(
+    (adminRows ?? []).filter((row) => row.gst_registered).map((row) => row.membership_id),
+  );
+  const hasTaxableRegisteredItem = netItems.some(
+    (item) => registeredIds.has(item.membershipId) && item.totalCents > 0,
+  );
+
+  let taxRateBps: number | null = null;
+  let taxLabel: string | null = null;
+  if (hasTaxableRegisteredItem) {
+    const { data: org, error: orgError } = await admin
+      .from("organizations")
+      .select("default_tax_rate_bps, default_tax_label")
+      .eq("id", organizationId)
+      .maybeSingle();
+    if (orgError) {
+      return { ok: false, error: `Could not read the organization's tax settings: ${orgError.message}` };
+    }
+    taxRateBps = org?.default_tax_rate_bps ?? null;
+    taxLabel = org?.default_tax_label ?? null;
+    if (taxRateBps == null || taxRateBps <= 0) {
+      return {
+        ok: false,
+        error: "Set a positive default tax rate in Settings → Time, money & holidays before generating statements for GST-registered contractors.",
+      };
+    }
+  }
+
+  let items: Array<TaxedRunItem & StatementItem>;
+  try {
+    items = netItems
+      .map((item) => ({
+        ...item,
+        ...applyStatementTax(item, {
+          registered: registeredIds.has(item.membershipId),
+          rateBps: taxRateBps,
+          label: taxLabel,
+        }),
+      }))
+      .sort((a, b) => b.totalCents - a.totalCents);
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : "Could not calculate contractor tax.",
     };
   }
 
@@ -238,6 +303,10 @@ async function createContractorRunForOrgImpl(opts: CreateStatementOpts): Promise
         minutes: i.minutes,
         entry_count: i.entryCount,
         total_cents: i.totalCents,
+        subtotal_cents: i.subtotalCents,
+        tax_rate_bps: i.taxRateBps,
+        tax_label: i.taxLabel,
+        tax_cents: i.taxCents,
         addons_cents: i.addonsCents,
         reimbursement_cents: i.reimbursementCents,
       })) as never,

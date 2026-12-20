@@ -11,10 +11,9 @@
  * The total is always the run's own frozen figure. The lines are rebuilt
  * from what the run stamped (time entries, bonuses, time off, add-ons) with
  * the same arithmetic the run used: minutes x rate / 60, rounded per shift,
- * snapshot rate first and the person's rate second. If the rebuilt lines
- * ever fail to add up to the frozen total (a rate changed after a run priced
- * an entry that had no snapshot), one "Adjustment" line makes up the
- * difference, so the invoice can never disagree with what was paid.
+ * snapshot rate first and the person's rate second. Contractor lines are
+ * reconciled to the frozen subtotal, then their saved tax is added separately.
+ * A balancing line ensures the invoice can never disagree with its run.
  */
 
 import "server-only";
@@ -59,6 +58,10 @@ export type PayInvoice = {
   paidOn: string | null;
   lines: PayInvoiceLine[];
   totalHours: number;
+  subtotalCents: number;
+  taxRateBps: number | null;
+  taxLabel: string | null;
+  taxAmountCents: number;
   totalCents: number;
 };
 
@@ -349,6 +352,10 @@ export async function loadPayInvoice(kind: PayInvoiceKind, itemId: string): Prom
       paidOn: item.run.paid_at ? ymdIn(tz, item.run.paid_at) : null,
       lines,
       totalHours: Number(item.hours_worked) + (Number(item.pto_hours) || 0),
+      subtotalCents: item.total_cents,
+      taxRateBps: null,
+      taxLabel: null,
+      taxAmountCents: 0,
       totalCents: item.total_cents,
     };
   }
@@ -357,7 +364,7 @@ export async function loadPayInvoice(kind: PayInvoiceKind, itemId: string): Prom
   const { data: item } = (await db
     .from("subcontractor_pay_items" as never)
     .select(
-      "id, organization_id, membership_id, payee_name, minutes, total_cents, run:subcontractor_pay_runs!inner ( id, period_start, period_end, status, paid_at, created_at )" as never,
+      "id, organization_id, membership_id, payee_name, minutes, subtotal_cents, tax_rate_bps, tax_label, tax_cents, total_cents, run:subcontractor_pay_runs!inner ( id, period_start, period_end, status, paid_at, created_at )" as never,
     )
     .eq("id" as never, itemId as never)
     .maybeSingle()) as unknown as {
@@ -367,6 +374,10 @@ export async function loadPayInvoice(kind: PayInvoiceKind, itemId: string): Prom
       membership_id: string;
       payee_name: string;
       minutes: number;
+      subtotal_cents: number;
+      tax_rate_bps: number | null;
+      tax_label: string | null;
+      tax_cents: number;
       total_cents: number;
       run: {
         id: string;
@@ -410,7 +421,7 @@ export async function loadPayInvoice(kind: PayInvoiceKind, itemId: string): Prom
     });
   }
 
-  reconcile(lines, item.total_cents);
+  reconcile(lines, item.subtotal_cents);
 
   return {
     kind,
@@ -430,6 +441,10 @@ export async function loadPayInvoice(kind: PayInvoiceKind, itemId: string): Prom
     paidOn: item.run.paid_at ? ymdIn(tz, item.run.paid_at) : null,
     lines,
     totalHours: Math.round((item.minutes / 60) * 100) / 100,
+    subtotalCents: item.subtotal_cents,
+    taxRateBps: item.tax_rate_bps,
+    taxLabel: item.tax_label,
+    taxAmountCents: item.tax_cents,
     totalCents: item.total_cents,
   };
 }

@@ -72,7 +72,7 @@ export default async function EditEmployeePage({
   // these fields to employees querying the Supabase REST API directly.
   const { data: adminData } = (await admin
     .from("membership_admin_data" as never)
-    .select("notes, address, accommodations, exit_reason")
+    .select("notes, address, accommodations, exit_reason, gst_registered")
     .eq("membership_id" as never, id as never)
     .maybeSingle()) as unknown as {
     data: {
@@ -80,6 +80,7 @@ export default async function EditEmployeePage({
       address: string | null;
       accommodations: string | null;
       exit_reason: string | null;
+      gst_registered: boolean | null;
     } | null;
   };
 
@@ -210,6 +211,7 @@ export default async function EditEmployeePage({
     role: member.role,
     engagement: member.engagement,
     pay_rate_cents: member.pay_rate_cents,
+    gst_registered: adminData?.gst_registered ?? false,
     status: member.status,
     exit_reason: adminData?.exit_reason ?? null,
     is_shadow: member.profile_id === null,

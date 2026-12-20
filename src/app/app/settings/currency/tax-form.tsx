@@ -67,9 +67,9 @@ export function TaxForm({
       </div>
 
       <p className="text-xs text-muted-foreground">
-        Each invoice saves its own rate at creation time, so changing this
-        default never retroactively edits an old invoice. Every invoice can
-        also override this default individually in the edit form.
+        Client invoices can override this default individually. New contractor
+        statements for people marked GST-registered use and save this rate, so
+        changing it never retroactively edits an old invoice or statement.
       </p>
 
       <div className="flex items-center justify-end">
