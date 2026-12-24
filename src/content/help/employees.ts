@@ -8,7 +8,7 @@ export const article: HelpArticle = {
   paths: ["/app/employees", "/app/employees/[id]", "/app/employees/[id]/edit", "/app/settings/members"],
   keywords: ["cleaner", "staff", "crew", "worker", "team", "invite", "add employee", "wage", "pay rate", "fire", "terminate", "deactivate", "offboard", "rehire", "subcontractor", "contractor", "login", "password reset", "last day", "last working day", "notice", "leaving", "quitting"],
   body: `
-**Employees** is your roster: everyone who works for you, from cleaners to office staff. Each person has a role (what they can open), an engagement (how they're paid), and an hourly pay rate. Owners and admins manage it; it sits under **People** in the sidebar.
+**Employees** is your roster: everyone who works for you, from cleaners to office staff. Each person has a role (what they can open), an engagement (how they're paid), and an hourly pay rate. Owners and admins manage it; it's under sidebar → **People** → **Team**.
 
 ## The team list
 

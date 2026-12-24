@@ -10,7 +10,7 @@ export const article: HelpArticle = {
   body: `
 The **On-call pool** is a contact list of outside cleaners you can text when you need cover: someone called in sick, a job came in that nobody's free for. People in the pool don't have a Sollos login and aren't on your roster. When you offer a shift, they get a text and claim it from a link.
 
-It sits under **People** in the sidebar. Owners and admins can always open it; managers need the **On-call pool & subcontractor pay** area switched on in their access (see [Roles & permissions](help:roles-and-permissions)).
+It's under sidebar → **People** → **Team**, on the **On-call pool** tab. Owners and admins can always open it; managers need the **On-call pool & subcontractor pay** area switched on in their access (see [Roles & permissions](help:roles-and-permissions)).
 
 ## On-call pool or subcontractor on your roster?
 

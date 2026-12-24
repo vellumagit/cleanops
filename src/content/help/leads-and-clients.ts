@@ -8,7 +8,7 @@ export const article: HelpArticle = {
   paths: ["/app/leads"],
   keywords: ["prospect", "inquiry", "pipeline", "lost lead", "follow up", "make client", "convert", "potential customer"],
   body: `
-A lead is someone who has asked about your service but hasn't booked yet. The **Leads** page (sidebar → **People** → **Leads**) is the list of people waiting to hear back from you, grouped by how far along they are. Once someone books, they move to **Clients** on their own (see [Clients](help:clients)).
+A lead is someone who has asked about your service but hasn't booked yet. The **Leads** page (sidebar → **People** → **Clients**, then the **Leads** tab) is the list of people waiting to hear back from you, grouped by how far along they are. Once someone books, they move to **Clients** on their own (see [Clients](help:clients)).
 
 Owners, admins, and managers with **Client records** access can use the Leads page. Leads are client records that haven't booked yet, so the same access setting covers both.
 

@@ -10,7 +10,7 @@ export const article: HelpArticle = {
   body: `
 **Feedback** is where you tell the Sollos team something is broken, ask for something new, or ask a question — and where they ask you things back. Every item has a status, a history, and a clear answer to "whose turn is it?", which a text message or voice memo never has.
 
-Find it under **Feedback** at the bottom of the sidebar (under **More** on a phone), or from **Report a problem to the Sollos team** at the bottom of the assistant chat.
+Find it on the **Feedback** tab of the **Help** page (**Help** is at the bottom of the sidebar, under **More** on a phone), or from **Report a problem to the Sollos team** at the bottom of the assistant chat.
 
 Feedback is part of the office, so it's for owners, admins, and managers. The field app has no Feedback page; if a cleaner runs into a problem, file it for them and say which cleaner and which job.
 

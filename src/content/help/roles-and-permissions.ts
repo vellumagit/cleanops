@@ -25,13 +25,13 @@ A company can have more than one owner. Sollos won't let the last active owner b
 
 Owners and admins see every entry in the sidebar. Managers see:
 
-- **Always** — Dashboard, Bookings, Requests, Contracts, Checklists, Tasks, Inventory, Network, Reviews, Bonuses, Training, Announce, Text replies, Feed (when it's switched on), Chat, Help, Feedback, and Notifications.
+- **Always** — Dashboard, Bookings, Requests, Contracts, Checklists, Tasks, Inventory, Network, Reviews, Training, Announce, Text replies, Feed (when it's switched on), Chat, Help, Feedback, and Notifications (the bell).
 - **Only with Scheduling access** — Calendar and Scheduling (and the **Schedule** tab on a phone).
 - **Only with Invoices & estimates access** — Invoices and Estimates, and the money cards on the dashboard.
 - **Only with Client records access** — Leads and Clients.
 - **Only with Timesheets & time off access** — Timesheets.
 - **Only with On-call pool & subcontractor pay access** — On-call pool.
-- **Never** — Employees, Applicants, Hiring, Payroll, Reports, Settings.
+- **Never** — Employees, Applicants, Hiring guides, Bonuses, Payroll, Reports, Settings.
 
 The same rules apply to Quick actions: a manager without Invoices & estimates access doesn't get **New invoice** or **New estimate**, and so on. The assistant follows them too — it won't mention invoice counts to a manager without that access.
 

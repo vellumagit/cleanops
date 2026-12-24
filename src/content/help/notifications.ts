@@ -12,7 +12,7 @@ Sollos tells the office about things in three ways: a notification on the **Noti
 
 ## The Notifications page
 
-Open it from the bell (next to your company name on a computer, in the top bar on a phone) or from **Notifications** at the bottom of the sidebar (under **More** on a phone). The red number is how many you haven't read.
+Open it from the bell (next to your company name on a computer, in the top bar on a phone) The red number is how many you haven't read.
 
 The page shows your latest 100 notifications: the ones sent to you, plus notices for the whole company.
 

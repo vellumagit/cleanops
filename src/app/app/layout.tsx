@@ -5,6 +5,7 @@ import { isStripeEnabled } from "@/lib/stripe";
 import { TrialEndedWall } from "@/components/trial-ended-wall";
 import { AppSidebar } from "@/components/app-sidebar";
 import { AdminTabBar } from "@/components/admin-tab-bar";
+import { NavTabs } from "@/components/nav-tabs";
 import { DesktopToolRibbon } from "@/components/desktop-tool-ribbon";
 import { BrandProvider } from "@/components/brand-provider";
 import { PushPrompt } from "@/components/push-prompt";
@@ -134,6 +135,19 @@ export default async function AppLayout({
     !org?.onboarding_completed_at &&
     (membership.role === "owner" || membership.role === "admin");
 
+  const tabBadges: Record<string, number> = {
+    "/app/bookings": todayBookings ?? 0,
+    "/app/bookings/requests":
+      (pendingRequests ?? 0) + (openJobRequests ?? 0),
+    "/app/invoices": overdueInvoices ?? 0,
+    "/app/estimates": pendingEstimates ?? 0,
+    "/app/chat": Number(unreadChat ?? 0),
+    "/app/reviews": newReviews ?? 0,
+    "/app/tasks": overdueTasks ?? 0,
+    "/app/applicants": newApplicants ?? 0,
+    "/app/leads": newLeads ?? 0,
+  };
+
   // Per-org feature gate — feed defaults to OFF. Sidebar uses this
   // to hide the Feed link entirely; the page itself also checks and
   // 404s if a bookmarked URL is hit.
@@ -155,18 +169,7 @@ export default async function AppLayout({
         brandColor={org?.brand_color ?? null}
         unreadNotifications={unreadNotifications ?? 0}
         feedEnabled={feedEnabled}
-        tabBadges={{
-          "/app/bookings": todayBookings ?? 0,
-          "/app/bookings/requests":
-            (pendingRequests ?? 0) + (openJobRequests ?? 0),
-          "/app/invoices": overdueInvoices ?? 0,
-          "/app/estimates": pendingEstimates ?? 0,
-          "/app/chat": Number(unreadChat ?? 0),
-          "/app/reviews": newReviews ?? 0,
-          "/app/tasks": overdueTasks ?? 0,
-          "/app/applicants": newApplicants ?? 0,
-          "/app/leads": newLeads ?? 0,
-        }}
+        tabBadges={tabBadges}
       />
       {/* pt-14 for the fixed mobile top bar; bottom padding = tab bar height
           plus the safe-area inset the bar itself grows by on gesture-nav
@@ -207,6 +210,12 @@ export default async function AppLayout({
         <div className="mt-3 empty:hidden lg:hidden">
           <PwaInstallBanner />
         </div>
+        <NavTabs
+          role={membership.role}
+          capabilities={membership.capabilities}
+          feedEnabled={feedEnabled}
+          tabBadges={tabBadges}
+        />
         {children}
         {/* Tab bar mounts BEFORE the palette/widget so their z-50 overlays
             paint above the sheet when both are open (last-in-DOM wins at
@@ -214,20 +223,8 @@ export default async function AppLayout({
         <AdminTabBar
           role={membership.role}
           capabilities={membership.capabilities}
-          unreadNotifications={unreadNotifications ?? 0}
           feedEnabled={feedEnabled}
-          tabBadges={{
-            "/app/bookings": todayBookings ?? 0,
-            "/app/bookings/requests":
-              (pendingRequests ?? 0) + (openJobRequests ?? 0),
-            "/app/invoices": overdueInvoices ?? 0,
-            "/app/estimates": pendingEstimates ?? 0,
-            "/app/chat": Number(unreadChat ?? 0),
-            "/app/reviews": newReviews ?? 0,
-            "/app/tasks": overdueTasks ?? 0,
-            "/app/applicants": newApplicants ?? 0,
-            "/app/leads": newLeads ?? 0,
-          }}
+          tabBadges={tabBadges}
         />
         <QuickActions
           role={membership.role}

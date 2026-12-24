@@ -1,8 +1,9 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Rocket, LogOut, Smartphone } from "lucide-react";
+import { ChevronRight, Rocket, LogOut, Smartphone } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { NotificationBell } from "@/components/notification-bell";
 import { TopBarActions } from "@/components/top-bar-actions";
@@ -10,9 +11,11 @@ import { type CapabilityMap } from "@/lib/capabilities";
 import {
   NAV_SECTIONS,
   FOOTER_NAV,
-  BADGE_LABELS,
-  navItemVisible,
+  badgeSummary,
+  visibleEntries,
   bestNavMatch,
+  type NavEntry,
+  type NavSection,
 } from "@/components/app-nav";
 
 /**
@@ -35,7 +38,7 @@ type Props = {
   /** Per-tab badge counts, keyed by href (e.g. "/app/bookings": 3) */
   tabBadges?: Record<string, number>;
   /** Per-org feed feature toggle. When false, the Feed nav link is
-   *  removed entirely from the Comms section. Default off matches the
+   *  removed entirely from Messages. Default off matches the
    *  feed_visible automation default. */
   feedEnabled?: boolean;
 };
@@ -57,18 +60,82 @@ export function AppSidebar({
   // Shared visibility rule (feed toggle + capability + role) — the same
   // one the tab bar and More sheet apply, so no surface ever shows a
   // link another hides.
-  const visibleNavSections = NAV_SECTIONS.map((section) => ({
+  const sections = NAV_SECTIONS.map((section) => ({
     ...section,
-    items: section.items.filter((item) =>
-      navItemVisible(item, role, capabilities, feedEnabled),
-    ),
-  }));
+    entries: visibleEntries(section.entries, role, capabilities, feedEnabled),
+  })).filter((s) => s.entries.length > 0);
+  const footer = visibleEntries(FOOTER_NAV, role, capabilities, feedEnabled);
 
-  const bestMatch = bestNavMatch(pathname, [
-    ...visibleNavSections.flatMap((s) => s.items.map((i) => i.href)),
-    ...FOOTER_NAV.map((i) => i.href),
-  ]);
-  const isActive = (href: string) => href === bestMatch;
+  const bestMatch = bestNavMatch(
+    pathname,
+    [...sections.flatMap((s) => s.entries), ...footer].flatMap((e) =>
+      e.tabs.map((t) => t.href),
+    ),
+  );
+  const isActive = (entry: NavEntry) =>
+    entry.tabs.some((t) => t.href === bestMatch);
+
+  // One group open at a time: the one holding the current page, until the
+  // person opens or closes one by hand. Their choice belongs to the page they
+  // made it on, so moving on always opens the group they landed in.
+  const [picked, setPicked] = useState<{
+    path: string;
+    group: string | null;
+  } | null>(null);
+  const currentGroup =
+    sections.find((s) => s.entries.some(isActive))?.label ?? null;
+  const openGroup =
+    picked && picked.path === pathname ? picked.group : currentGroup;
+
+  function countPill(count: number, title: string, active: boolean) {
+    if (count === 0) return null;
+    return (
+      <span
+        className={cn(
+          "flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-[10px] font-semibold tabular-nums",
+          active ? "bg-white/15 text-zinc-100" : "bg-zinc-800 text-zinc-300",
+        )}
+        title={title}
+      >
+        {count > 99 ? "99+" : count}
+      </span>
+    );
+  }
+
+  function entryLink(
+    entry: NavEntry,
+    look: Pick<NavSection, "accent" | "activeBg">,
+  ) {
+    const active = isActive(entry);
+    const Icon = entry.icon;
+    const badge = badgeSummary(entry.tabs, tabBadges);
+    return (
+      <Link
+        href={entry.tabs[0].href}
+        aria-current={active ? "page" : undefined}
+        className={cn(
+          "flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[13px] transition-colors",
+          active
+            ? `${look.activeBg} font-medium text-zinc-100`
+            : "text-zinc-400 hover:bg-zinc-800/60 hover:text-zinc-200",
+        )}
+        style={
+          active && brandColor
+            ? { backgroundColor: `#${brandColor}22`, color: `#${brandColor}` }
+            : undefined
+        }
+      >
+        <Icon
+          className={cn(
+            "h-4 w-4 shrink-0",
+            active ? (brandColor ? undefined : look.accent) : "text-zinc-500",
+          )}
+        />
+        <span className="flex-1 truncate">{entry.label}</span>
+        {countPill(badge.count, badge.title, active)}
+      </Link>
+    );
+  }
 
   const sidebarContent = (
     <>
@@ -146,136 +213,89 @@ export function AppSidebar({
       {/* Divider */}
       <div className="mx-3 mt-2 border-t border-zinc-800/80" />
 
-      {/* Sections */}
+      {/* Groups: a heading that opens. A group with a single entry for this
+          person (Dashboard, Messages, a manager's Training) is just that
+          entry, with nothing to open. */}
       <nav className="sollos-scroll flex-1 overflow-y-auto px-3 py-3">
-        {visibleNavSections.map((section) => {
-          const visibleItems = section.items;
-          if (visibleItems.length === 0) return null;
-          return (
-            <div key={section.label} className="mb-5 last:mb-0">
-              {/* Section header with coloured dot */}
-              <div className="mb-1.5 flex items-center gap-1.5 px-2">
-                <div
+        <ul className="space-y-1">
+          {sections.map((section) => {
+            if (section.entries.length === 1) {
+              return (
+                <li key={section.label}>
+                  {entryLink(section.entries[0], section)}
+                </li>
+              );
+            }
+            const open = openGroup === section.label;
+            const GroupIcon = section.icon;
+            const badge = badgeSummary(
+              section.entries.flatMap((e) => e.tabs),
+              tabBadges,
+            );
+            const panelId = `nav-${section.label.toLowerCase()}`;
+            return (
+              <li key={section.label}>
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  aria-controls={panelId}
+                  onClick={() =>
+                    setPicked({
+                      path: pathname,
+                      group: open ? null : section.label,
+                    })
+                  }
                   className={cn(
-                    "h-1.5 w-1.5 rounded-full",
-                    section.accent.replace("text-", "bg-"),
+                    "flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-[13px] transition-colors hover:bg-zinc-800/60 hover:text-zinc-200",
+                    open || currentGroup === section.label
+                      ? "font-medium text-zinc-200"
+                      : "text-zinc-400",
                   )}
-                />
-                <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-500">
-                  {section.label}
-                </p>
-              </div>
-
-              <ul className="space-y-px">
-                {visibleItems.map((item) => {
-                  const active = isActive(item.href);
-                  const Icon = item.icon;
-                  const badge = tabBadges[item.href] ?? 0;
-
-                  return (
-                    <li key={item.href}>
-                      <Link
-                        href={item.href}
-                        className={cn(
-                          "flex items-center gap-2 rounded-md px-2.5 py-2 text-sm transition-all lg:py-1.5 lg:text-[13px]",
-                          active
-                            ? `${section.activeBg} font-medium text-zinc-100`
-                            : "text-zinc-400 hover:bg-zinc-800/60 hover:text-zinc-200",
-                        )}
-                        style={
-                          active && brandColor
-                            ? {
-                                backgroundColor: `#${brandColor}22`,
-                                color: `#${brandColor}`,
-                              }
-                            : undefined
-                        }
-                      >
-                        <Icon
-                          className={cn(
-                            "h-4 w-4 shrink-0 lg:h-3.5 lg:w-3.5",
-                            active
-                              ? brandColor
-                                ? undefined
-                                : section.accent
-                              : "text-zinc-500",
-                          )}
-                        />
-                        <span className="flex-1 truncate">{item.label}</span>
-
-                        {/* Per-tab badge */}
-                        {badge > 0 && (
-                          <span
-                            className={cn(
-                              "flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-[10px] font-semibold tabular-nums",
-                              active
-                                ? "bg-white/15 text-zinc-100"
-                                : "bg-zinc-800 text-zinc-400",
-                            )}
-                            title={`${badge} ${BADGE_LABELS[item.href] ?? ""}`}
-                          >
-                            {badge > 99 ? "99+" : badge}
-                          </span>
-                        )}
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          );
-        })}
+                >
+                  <GroupIcon className={cn("h-4 w-4 shrink-0", section.accent)} />
+                  <span className="flex-1 truncate">{section.label}</span>
+                  {!open && countPill(badge.count, badge.title, false)}
+                  <ChevronRight
+                    className={cn(
+                      "h-3.5 w-3.5 shrink-0 text-zinc-500 transition-transform",
+                      open && "rotate-90",
+                    )}
+                  />
+                </button>
+                <ul
+                  id={panelId}
+                  hidden={!open}
+                  className="mb-2 ml-4 mt-0.5 space-y-px border-l border-zinc-800 pl-2"
+                >
+                  {section.entries.map((entry) => (
+                    <li key={entry.label}>{entryLink(entry, section)}</li>
+                  ))}
+                </ul>
+              </li>
+            );
+          })}
+        </ul>
       </nav>
 
       {/* Footer */}
       <div className="border-t border-zinc-800 px-3 py-3">
-        <ul className="mb-2 space-y-px">
-          {FOOTER_NAV.filter((item) => !item.roles || item.roles.includes(role)).map((item) => {
-            const active = isActive(item.href);
-            const Icon = item.icon;
-            const isNotif = item.href === "/app/notifications";
-            const badge = isNotif ? unreadNotifications : 0;
-
-            return (
-              <li key={item.href}>
-                <Link
-                  href={item.href}
-                  className={cn(
-                    "flex items-center gap-2 rounded-md px-2.5 py-2 text-sm transition-colors lg:py-1.5 lg:text-[13px]",
-                    active
-                      ? "bg-zinc-800 font-medium text-zinc-100"
-                      : "text-zinc-400 hover:bg-zinc-800/60 hover:text-zinc-200",
-                  )}
-                  style={
-                    active && brandColor
-                      ? {
-                          backgroundColor: `#${brandColor}22`,
-                          color: `#${brandColor}`,
-                        }
-                      : undefined
-                  }
-                >
-                  <Icon className="h-4 w-4 shrink-0 lg:h-3.5 lg:w-3.5" />
-                  <span className="flex-1 truncate">{item.label}</span>
-
-                  {/* Notification badge on the Notifications tab */}
-                  {badge > 0 && (
-                    <span className="flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white tabular-nums">
-                      {badge > 99 ? "99+" : badge}
-                    </span>
-                  )}
-                </Link>
-              </li>
-            );
-          })}
+        <ul className="mb-1 space-y-px">
+          {footer.map((entry) => (
+            <li key={entry.label}>
+              {entryLink(entry, {
+                accent: "text-zinc-300",
+                activeBg: "bg-zinc-800",
+              })}
+            </li>
+          ))}
         </ul>
 
         {/* Switch to Field View — owners/admins/managers who also clean */}
         <Link
           href="/field/jobs"
-          className="mb-2 flex items-center gap-2 rounded-md px-2.5 py-2 text-[13px] text-zinc-400 transition-colors hover:bg-zinc-800/60 hover:text-zinc-200 lg:py-1.5"
+          className="mb-2 flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[13px] text-zinc-400 transition-colors hover:bg-zinc-800/60 hover:text-zinc-200"
         >
-          <Smartphone className="h-3.5 w-3.5 shrink-0" />
+          <Smartphone className="h-4 w-4 shrink-0 text-zinc-500" />
           <span className="flex-1 truncate">Switch to Field View</span>
         </Link>
 

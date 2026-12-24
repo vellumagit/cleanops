@@ -95,7 +95,7 @@ When anyone texts your Sollos number back — a client, a cleaner, someone in yo
 - **Owners, admins and managers** get a notification in the app and a push, naming who sent it ("Text from Jane Smith (client)") and quoting the message.
 - An email goes too, at most once per sender every 30 minutes, so a conversation doesn't flood your inbox. Every message is still saved.
 
-[Text replies](/app/texts) in the sidebar (under **Comms**; under **More** on a phone) lists everything texted to your number in the last 90 days, newest first. Each row shows who sent it — matched to a client first, then a team member, then the on-call pool, linked to their profile — the time, and the message. **Text back** and **Call** open your own phone's messaging and dialer, so your reply comes from your phone, not the Sollos number. Pictures show as *Sent a picture or file*.
+[Text replies](/app/texts) (sidebar → **Messages**, then the **Text replies** tab; **Messages** is under **More** on a phone) lists everything texted to your number in the last 90 days, newest first. Each row shows who sent it — matched to a client first, then a team member, then the on-call pool, linked to their profile — the time, and the message. **Text back** and **Call** open your own phone's messaging and dialer, so your reply comes from your phone, not the Sollos number. Pictures show as *Sent a picture or file*.
 
 Owners, admins and managers can open it. Until texting is set up, the page tells you nobody can reply yet.
 
@@ -111,7 +111,7 @@ Owners, admins and managers can open it. Until texting is set up, the page tells
 
 **Can I just tick the opt-in box for all my clients?** Only for clients who've genuinely agreed to texts. The safe route is **Request SMS opt-in**, which records consent when they reply YES.
 
-**Where do I see what clients texted back?** **Text replies** in the sidebar, for the last 90 days. You'll also get a notification each time.
+**Where do I see what clients texted back?** The **Text replies** tab under **Messages**, for the last 90 days. You'll also get a notification each time.
 
 **Can I reply from inside Sollos?** No. **Text back** opens your own phone's messaging app with their number filled in.
 

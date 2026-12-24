@@ -10,7 +10,7 @@ export const article: HelpArticle = {
   body: `
 Reviews are star ratings (1 to 5) and comments from your clients. Each review is credited to the cleaner who did the job. Reviews show on the client's profile and feed per-employee scores and bonus rules (see [Bonuses](help:bonuses)). Separately, Sollos can ask happy clients to leave a public Google review.
 
-The **Reviews** page is under sidebar → **People** → **Reviews**.
+The **Reviews** page is under sidebar → **People** → **Clients**, on the **Reviews** tab.
 
 ## Where reviews come from
 

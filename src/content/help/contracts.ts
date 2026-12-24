@@ -10,7 +10,7 @@ export const article: HelpArticle = {
   body: `
 A contract records an ongoing agreement with a client: what service, from when to when, the agreed price, and the payment terms. You can send it to the client to sign online. A contract is a record and a signature. It doesn't create bookings or invoices by itself, so you still set those up as usual (see [Recurring series](help:recurring-series) and [Billing cycles](help:billing-cycles)).
 
-Contracts are under sidebar → **Operations** → **Contracts**. Owners, admins, and managers can see them. On the Contracts list, the **New contract** button and clicking into a contract are for owners and admins.
+Contracts are under sidebar → **Money** → **Estimates**, on the **Contracts** tab. Owners, admins, and managers can see them. On the Contracts list, the **New contract** button and clicking into a contract are for owners and admins.
 
 ## Creating a contract
 

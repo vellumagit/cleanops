@@ -8,7 +8,7 @@ export const article: HelpArticle = {
   paths: ["/app/announce", "/app/feed", "/app/chat"],
   keywords: ["message", "messaging", "announcement", "broadcast", "group chat", "DM", "direct message", "team message", "general", "news", "bulletin", "post", "photo"],
   body: `
-Sollos has three ways to talk to your team, all under **Comms** in the sidebar:
+Sollos has three ways to talk to your team, all tabs under **Messages** in the sidebar:
 
 - **Announce**: one message to everyone at once, in chat, in their notifications, and by email if you choose.
 - **Feed**: an optional board of team updates that managers post and everyone reads.

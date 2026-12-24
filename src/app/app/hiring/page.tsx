@@ -108,7 +108,7 @@ export default async function HiringPage() {
 
   return (
     <PageShell
-      title="Hiring"
+      title="Hiring guides"
       description="What you work from before the yes — questionnaires for the interview, procedures for everything around it."
       actions={
         <Link

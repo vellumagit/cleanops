@@ -10,7 +10,7 @@ export const article: HelpArticle = {
   body: `
 An estimate is a price you offer a client or lead before any work is booked. You write it in Sollos and send it by email. The client opens it on a page with your branding and taps **Approve estimate** or **Decline**, and you're told either way. An approved estimate becomes a booking with one click.
 
-Estimates are under sidebar → **Operations** → **Estimates**. Owners, admins, and managers with **Invoices & estimates** access can use them. The **New estimate** button on the Estimates list only shows for owners and admins. Managers start one from a client's profile, or with **Quote** on a lead.
+Estimates are under sidebar → **Money** → **Estimates**. Owners, admins, and managers with **Invoices & estimates** access can use them. The **New estimate** button on the Estimates list only shows for owners and admins. Managers start one from a client's profile, or with **Quote** on a lead.
 
 ## Writing an estimate
 

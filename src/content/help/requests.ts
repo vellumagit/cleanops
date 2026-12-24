@@ -10,7 +10,7 @@ export const article: HelpArticle = {
   body: `
 **Requests** is the inbox for things clients ask of you: a new visit asked for from their portal, a skip that came in too late to apply on its own, and messages from your website forms. Each one has buttons to answer it right there, and answering it takes it off the badge.
 
-Owners, admins and managers see Requests in the sidebar (and as a tab on a phone). The number beside it counts pending booking requests plus open inquiries, notes and skip requests.
+Owners, admins and managers see Requests as a tab on the **Bookings** page (and as its own tab at the bottom on a phone). The number on it, which also shows beside **Bookings** in the sidebar, counts pending booking requests plus open inquiries, notes and skip requests.
 
 ## What lands here
 

@@ -11,10 +11,10 @@ export const article: HelpArticle = {
 Hiring has its own lane in the sidebar, with three pages that follow how you bring someone on:
 
 - **Applicants**: the people who applied, moving through a pipeline from New to Hired or Rejected.
-- **Hiring**: your library of interview questionnaires and hiring procedures. It's what you work *from* before you say yes.
+- **Hiring guides**: your library of interview questionnaires and hiring procedures. It's what you work *from* before you say yes.
 - **Training**: what a new person works *through* after you say yes. That has its own guide, [Training](help:training).
 
-Applicants and Hiring are for owners and admins only.
+Applicants and Hiring guides are for owners and admins only.
 
 ## Getting applications in
 
@@ -38,7 +38,7 @@ An applicant's page shows everything they sent: contact details you can tap to e
 
 ## The hiring library
 
-The **Hiring** page holds two kinds of documents, both written the same simple way: a title, then one item per line, plus optional notes.
+The **Hiring guides** page holds two kinds of documents, both written the same simple way: a title, then one item per line, plus optional notes.
 
 - **Interview questionnaires**: the questions you ask, so every candidate gets the same interview and comparing them is fair. Create one with **New questionnaire**.
 - **Hiring procedures**: the steps from yes to first shift, like collecting documents, signing the contract, setting the pay rate and assigning training. Create one with **New procedure**.

@@ -8,7 +8,7 @@ export const article: HelpArticle = {
   paths: ["/app/network", "/app/network/new", "/app/network/[id]/edit"],
   keywords: ["rolodex", "contacts", "realtor", "property manager", "supplier", "vendor", "referral partner", "partners"],
   body: `
-**Network** (sidebar → **People** → **Network**) is your list of people who matter to the business but aren't clients: the realtor who sends you move-out cleans, property managers, suppliers, referral partners. It's built for a phone: find the person and tap to call or email.
+**Network** (sidebar → **People** → **Clients**, then the **Network** tab) is your list of people who matter to the business but aren't clients: the realtor who sends you move-out cleans, property managers, suppliers, referral partners. It's built for a phone: find the person and tap to call or email.
 
 Owners, admins, and managers can use it.
 

@@ -9,10 +9,12 @@ import {
   MOBILE_TABS,
   NAV_SECTIONS,
   FOOTER_NAV,
+  badgeSummary,
   navItemVisible,
+  visibleEntries,
   bestNavMatch,
   allNavHrefs,
-  type NavItem,
+  type NavEntry,
 } from "@/components/app-nav";
 import type { CapabilityMap } from "@/lib/capabilities";
 
@@ -30,13 +32,11 @@ export function AdminTabBar({
   role,
   capabilities = null,
   tabBadges = {},
-  unreadNotifications = 0,
   feedEnabled = false,
 }: {
   role: string;
   capabilities?: CapabilityMap;
   tabBadges?: Record<string, number>;
-  unreadNotifications?: number;
   feedEnabled?: boolean;
 }) {
   const pathname = usePathname();
@@ -58,52 +58,78 @@ export function AdminTabBar({
     }
   }, [sheetOpen]);
 
-  const visible = (item: NavItem) =>
-    navItemVisible(item, role, capabilities, feedEnabled);
+  const entriesOf = (entries: NavEntry[]) =>
+    visibleEntries(entries, role, capabilities, feedEnabled);
+  const has = (entry: NavEntry, href: string) =>
+    entry.tabs.some((t) => t.href === href);
 
-  const tabs = MOBILE_TABS.filter(visible);
-  const activeHref = bestNavMatch(pathname, allNavHrefs());
+  const tabs = MOBILE_TABS.filter((t) =>
+    navItemVisible(t, role, capabilities, feedEnabled),
+  );
   const tabHrefs = new Set(tabs.map((t) => t.href));
-  // More is "active" when the current page lives in the sheet, so the
-  // bar always shows where you are.
+  // An entry whose first page is on the bar is reached from the bar; its
+  // other pages are the tabs across the top of that page.
+  const onBar = (entry: NavEntry) => tabHrefs.has(entry.tabs[0].href);
+
+  const sections = NAV_SECTIONS.map((section) => ({
+    ...section,
+    entries: entriesOf(section.entries),
+  }));
+  const footer = entriesOf(FOOTER_NAV);
+  const allEntries = [...sections.flatMap((s) => s.entries), ...footer];
+
+  // Which tab to light: the page's own, or the one its entry hangs from
+  // (Calendar lights Schedule). Anything else lives in More.
+  const pageHref = bestNavMatch(pathname, allNavHrefs());
+  const pageEntry = allEntries.find((e) => has(e, pageHref));
+  const activeHref = tabHrefs.has(pageHref)
+    ? pageHref
+    : pageEntry && onBar(pageEntry)
+      ? pageEntry.tabs[0].href
+      : pageHref;
   const moreActive = !!activeHref && !tabHrefs.has(activeHref);
 
   // Sheet contents from the manifest: phone-tier rows grouped by their
-  // sections, then the desktop tier collapsed at the bottom.
-  const moreSections = NAV_SECTIONS.map((section) => ({
-    ...section,
-    items: section.items.filter(
-      (i) => i.mobileTier === "more" && visible(i),
-    ),
-  })).filter((s) => s.items.length > 0);
-  const footerMore = FOOTER_NAV.filter(
-    (i) => i.mobileTier === "more" && visible(i),
-  );
-  const desktopTools = [
-    ...NAV_SECTIONS.flatMap((s) => s.items),
-    ...FOOTER_NAV,
-  ].filter((i) => i.mobileTier === "desktop" && visible(i));
+  // sections, then the desktop tier collapsed at the bottom. An entry goes
+  // where its first page goes.
+  const inSheet = (tier: "more" | "desktop") => (e: NavEntry) =>
+    !onBar(e) && e.tabs[0].mobileTier === tier;
+  const moreSections = sections
+    .map((section) => ({
+      ...section,
+      entries: section.entries.filter(inSheet("more")),
+    }))
+    .filter((s) => s.entries.length > 0);
+  // A group named after its only entry (Messages) would print the word twice,
+  // so it goes in the unheaded rows with Help.
+  const headed = moreSections.filter((s) => s.entries[0].label !== s.label);
+  const footerMore = [
+    ...moreSections.filter((s) => !headed.includes(s)).flatMap((s) => s.entries),
+    ...footer.filter(inSheet("more")),
+  ];
+  const desktopTools = allEntries.filter(inSheet("desktop"));
 
-  function badgeFor(item: NavItem): number {
-    if (item.href === "/app/notifications") return unreadNotifications;
-    return tabBadges[item.href] ?? 0;
-  }
+  // Counts living inside the sheet (chat, leads, tasks…) would be invisible
+  // until it's opened — roll them up onto More itself. Notifications isn't
+  // one of them: the bell in the top bar carries its own.
+  const moreBadge = badgeSummary(
+    [
+      ...headed.flatMap((s) => s.entries),
+      ...footerMore,
+      ...desktopTools,
+    ].flatMap((e) => e.tabs),
+    tabBadges,
+  ).count;
 
-  // Counts living inside the sheet (chat, notifications, leads, tasks…)
-  // would be invisible until it's opened — roll them up onto More itself.
-  const moreBadge = [
-    ...moreSections.flatMap((s) => s.items),
-    ...footerMore,
-    ...desktopTools,
-  ].reduce((sum, item) => sum + badgeFor(item), 0);
-
-  function SheetRow({ item }: { item: NavItem }) {
-    const Icon = item.icon;
-    const badge = badgeFor(item);
-    const active = activeHref === item.href;
+  function SheetRow({ entry }: { entry: NavEntry }) {
+    const Icon = entry.icon;
+    const badge = badgeSummary(entry.tabs, tabBadges).count;
+    const active = has(entry, activeHref);
     return (
       <Link
-        href={item.href}
+        href={entry.tabs[0].href}
+        // Already on this page: the path doesn't change, so close by hand.
+        onClick={() => setSheetOpen(false)}
         className={cn(
           "flex items-center gap-3 rounded-lg px-3 py-2.5 text-[15px] transition-colors",
           active
@@ -112,7 +138,7 @@ export function AdminTabBar({
         )}
       >
         <Icon className="h-5 w-5 shrink-0 text-muted-foreground" />
-        <span className="flex-1 truncate">{item.label}</span>
+        <span className="flex-1 truncate">{entry.label}</span>
         {badge > 0 && (
           <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary/10 px-1.5 text-[11px] font-semibold text-primary tabular-nums">
             {badge > 99 ? "99+" : badge}
@@ -195,28 +221,28 @@ export function AdminTabBar({
             </div>
 
             <div className="flex-1 overflow-y-auto px-3 pb-3">
-              {moreSections.map((section) => (
+              {headed.map((section) => (
                 <div key={section.label} className="mb-3">
                   <p className="mb-1 flex items-center gap-1.5 px-3 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
                     <span
                       className={cn(
-                        "h-1.5 w-1.5 rounded-full",
-                        section.accent.replace("text-", "bg-"),
+                        "h-1.5 w-1.5 rounded-full bg-current",
+                        section.accent,
                       )}
                     />
                     {section.label}
                   </p>
                   <div className="grid grid-cols-2 gap-1">
-                    {section.items.map((item) => (
-                      <SheetRow key={item.href} item={item} />
+                    {section.entries.map((entry) => (
+                      <SheetRow key={entry.label} entry={entry} />
                     ))}
                   </div>
                 </div>
               ))}
 
               <div className="mb-3 grid grid-cols-2 gap-1">
-                {footerMore.map((item) => (
-                  <SheetRow key={item.href} item={item} />
+                {footerMore.map((entry) => (
+                  <SheetRow key={entry.label} entry={entry} />
                 ))}
               </div>
 
@@ -231,8 +257,8 @@ export function AdminTabBar({
                     </span>
                   </summary>
                   <div className="grid grid-cols-2 gap-1 border-t border-border/70 p-1.5">
-                    {desktopTools.map((item) => (
-                      <SheetRow key={item.href} item={item} />
+                    {desktopTools.map((entry) => (
+                      <SheetRow key={entry.label} entry={entry} />
                     ))}
                   </div>
                 </details>

@@ -37,7 +37,7 @@ The assistant takes about twenty questions a minute per person, and a single con
 
 ## Common questions
 
-**Is the assistant a real person?** No. It's an AI that answers from the Help guides. For a person, use **Report a problem to the Sollos team** below the message box, or **Feedback** in the sidebar.
+**Is the assistant a real person?** No. It's an AI that answers from the Help guides. For a person, use **Report a problem to the Sollos team** below the message box, or the **Feedback** tab on the Help page.
 
 **Can it look up a client or an invoice for me?** No. It can't see individual records — only a few company-wide counts.
 
